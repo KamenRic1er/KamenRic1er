@@ -8,33 +8,37 @@ mkdirSync(OUT, { recursive: true });
 const THEMES = {
   dark: {
     bgA: '#0A0B0F', bgB: '#161822', dot: '#8B90A0', dotOp: 0.16,
-    K: '#0A0A0E', R: '#D62828', D: '#8E1B1B', P: '#F2615C',
-    S: '#C9CCD4', s: '#8F939D', W: '#F4F6F8', G: '#34343E',
-    E: '#FFD23F', O: '#FF9E1B', Y: '#FFC300',
-    H: '#FFE082', Z: '#8A6D00', V: '#FF2E88', J: '#2E3240',
-    C: '#ECECEA', M: '#E63946', F: '#FFC300',
+    K: '#0A0A0E', B: '#17181F', b: '#262933', G: '#3A3E4B', J: '#2E3240',
+    R: '#D62828', D: '#8E1B1B', P: '#F2615C',
+    S: '#C9CCD4', s: '#8F939D', W: '#F4F6F8',
+    E: '#FFD23F', O: '#FF9E1B', Y: '#FFC300', H: '#FFE082', Z: '#8A6D00',
+    V: '#FF2E88', C: '#ECECEA', M: '#E63946', F: '#FFC300',
     T: '#9AA0AE', U: '#FFC300',
     chipBg: '#14151B', chipText: '#F2F2EE',
     scan: '#000000', scanOp: 0.34,
     vig: '#000000', vigOp: 0.6,
     glow: '#FFB300', glowStd: 5, glowOp: 1,
+    halo: '#FFB300', haloOp: 0.28,
     ghostA: '#00E5FF', ghostB: '#FF2E63', ghostOp: 0.55,
     heading: '#FFC300', cursor: '#E63946',
+    panelBg: '#101218', panelLine: '#2A2D38',
   },
   light: {
     bgA: '#FBF8F1', bgB: '#F0EBDD', dot: '#B9B3A4', dotOp: 0.3,
-    K: '#1A1A1F', R: '#C8102E', D: '#8A1420', P: '#E4574F',
-    S: '#9AA0AC', s: '#6E737E', W: '#FFFFFF', G: '#4A4E58',
-    E: '#FFC300', O: '#FF9E1B', Y: '#B26B00',
-    H: '#F5C542', Z: '#8A6D00', V: '#E4006E', J: '#2E3138',
-    C: '#222226', M: '#C8102E', F: '#C8102E',
+    K: '#1A1A1F', B: '#22232B', b: '#353844', G: '#4A4E58', J: '#2E3138',
+    R: '#C8102E', D: '#8A1420', P: '#E4574F',
+    S: '#9AA0AC', s: '#6E737E', W: '#FFFFFF',
+    E: '#FFC300', O: '#FF9E1B', Y: '#B26B00', H: '#F5C542', Z: '#8A6D00',
+    V: '#E4006E', C: '#222226', M: '#C8102E', F: '#C8102E',
     T: '#7A8090', U: '#B26B00',
     chipBg: '#FFFFFF', chipText: '#1A1A1F',
     scan: '#5A3A10', scanOp: 0.1,
     vig: '#5A3A10', vigOp: 0.2,
     glow: '#E4574F', glowStd: 2.5, glowOp: 0.45,
+    halo: '#FFB300', haloOp: 0.22,
     ghostA: '#00A6C0', ghostB: '#FF2E63', ghostOp: 0.28,
     heading: '#C8102E', cursor: '#B26B00',
+    panelBg: '#FFFDF8', panelLine: '#E7E1D3',
   },
 };
 
@@ -83,7 +87,9 @@ const FONT = {
   ':': ['00000','00100','00100','00000','00100','00100','00000'],
   '.': ['00000','00000','00000','00000','00000','00100','00100'],
   '-': ['00000','00000','00000','11111','00000','00000','00000'],
+  '+': ['00000','00100','00100','11111','00100','00100','00000'],
   '>': ['01000','00100','00010','00001','00010','00100','01000'],
+  '<': ['00010','00100','01000','10000','01000','00100','00010'],
   '%': ['11001','11010','00100','00100','01011','10011','00000'],
   '?': ['01110','10001','00001','00010','00100','00000','00100'],
 };
@@ -115,6 +121,34 @@ function lineF(g, x0, y0, x1, y1, ch, t = 1) {
     rectF(g, x - o, y - o, t, t, ch);
   }
 }
+function polyF(g, pts, ch) {
+  let minY = Infinity, maxY = -Infinity;
+  for (const [, y] of pts) { minY = Math.min(minY, y); maxY = Math.max(maxY, y); }
+  for (let y = Math.round(minY); y <= Math.round(maxY); y++) {
+    const xs = [];
+    for (let i = 0; i < pts.length; i++) {
+      const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length];
+      if ((y1 <= y && y2 > y) || (y2 <= y && y1 > y)) xs.push(x1 + ((y - y1) / (y2 - y1)) * (x2 - x1));
+    }
+    xs.sort((a, b) => a - b);
+    for (let i = 0; i + 1 < xs.length; i += 2) {
+      for (let x = Math.round(xs[i]); x <= Math.round(xs[i + 1]); x++) put(g, x, y, ch);
+    }
+  }
+}
+function walkPoly(pts, step) {
+  const out = [];
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+    const n = Math.max(1, Math.round(Math.hypot(x2 - x1, y2 - y1) / step));
+    for (let k = 0; k < n; k++) out.push([x1 + ((x2 - x1) * k) / n, y1 + ((y2 - y1) * k) / n]);
+  }
+  return out;
+}
+function mirrorX(g) {
+  const W = g[0].length;
+  for (let y = 0; y < g.length; y++) for (let x = 0; x < W / 2; x++) g[y][W - 1 - x] = g[y][x];
+}
 function outlineGrid(g, ch = 'K') {
   const H = g.length, W = g[0].length;
   const src = g.map((r) => r.slice());
@@ -133,6 +167,12 @@ function stamp(g, src, ox, oy, scale) {
     if (ch !== '.') rectF(g, ox + x * scale, oy + y * scale, scale, scale, ch);
   }
 }
+function stampMap(g, rows, ox, oy, scale) {
+  for (let y = 0; y < rows.length; y++) for (let x = 0; x < rows[y].length; x++) {
+    const ch = rows[y][x];
+    if (ch !== '.') rectF(g, ox + x * scale, oy + y * scale, scale, scale, ch);
+  }
+}
 function drawText(g, str, x, y, scale, ch) {
   let cx = x;
   for (const c of str.toUpperCase()) {
@@ -144,7 +184,7 @@ function drawText(g, str, x, y, scale, ch) {
   }
 }
 const textW = (str, scale) => str.length * 6 * scale - scale;
-function emitRects(g, pal, ox = 0, oy = 0) {
+function emitRects(g, pal, ox = 0, oy = 0, cls = CLASS) {
   const H = g.length, W = g[0].length;
   const used = Array.from({ length: H }, () => Array(W).fill(false));
   const out = [];
@@ -161,126 +201,154 @@ function emitRects(g, pal, ox = 0, oy = 0) {
       h++;
     }
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) used[y + j][x + i] = true;
-    const cls = CLASS[ch];
-    out.push(`<rect x="${x + ox}" y="${y + oy}" width="${w}" height="${h}" fill="${pal[ch] || '#FF00FF'}"${cls ? ` class="${cls}"` : ''}/>`);
+    const c = cls[ch];
+    out.push(`<rect x="${x + ox}" y="${y + oy}" width="${w}" height="${h}" fill="${pal[ch] || '#FF00FF'}"${c ? ` class="${c}"` : ''}/>`);
   }
   return out;
 }
 
-/* ── pixel art: Ohma Zi-O style helmet (56x60) ── */
-const HELMET_W = 56, HELMET_H = 60;
-const DIAL = { x: 28, y: 17 };
-
-function buildHelmet() {
-  const g = makeGrid(HELMET_W, HELMET_H);
-  const CX = 28;
-
-  const shell = (ch, grow) => {
-    ellipseF(g, CX, 22, 18 + grow, 15 + grow, ch);
-    for (let y = 34; y <= 55; y++) {
-      const t = (y - 34) / 21;
-      const half = 16 - 8 * Math.pow(t, 1.15) + grow;
-      rectF(g, Math.round(CX - half), y, Math.round(half * 2), 1, ch);
-    }
+/* ── pixel art: Ohma Zi-O inspired rider bust (128x128) ──
+   Gold clock dome, spear-tipped clock-hand antennae, huge red compound eyes,
+   grille faceplate, gold bead jaw, spiked shoulder wings, diagonal gold sash,
+   a cluster of silver clocks on the chest and the Ohma Driver on the belt. */
+function buildRider() {
+  const g = makeGrid(128, 128);
+  const C = 63.5;
+  const sym = (pts) => [...pts, ...pts.slice().reverse().map(([x, y]) => [127 - x, y])];
+  const mir = (pts) => pts.map(([x, y]) => [127 - x, y]);
+  const both = (pts, ch) => { polyF(g, pts, ch); polyF(g, mir(pts), ch); };
+  const shrink = (pts, k) => {
+    const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+    const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    return pts.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]);
   };
 
-  // gold rim + dark steel mask
-  shell('Y', 2);
-  shell('J', 0);
+  // neck
+  rectF(g, 56, 72, 16, 16, 'B');
 
-  // gear-tooth crown along the dome
-  for (let a = 196; a <= 344; a += 12) {
-    const rad = a * Math.PI / 180;
-    const tx = Math.round(CX + 19.5 * Math.cos(rad));
-    const ty = Math.round(22 + 16.5 * Math.sin(rad));
-    rectF(g, tx - 1, ty - 3, 2, 4, 'Y');
+  // helmet: gold rim around a black shell
+  polyF(g, sym([[63, 11], [56, 12], [47, 17], [40, 28], [37, 44], [40, 60], [48, 72], [63, 79]]), 'Y');
+  polyF(g, sym([[63, 14], [56, 15], [49, 20], [43, 29], [40, 44], [43, 59], [50, 70], [63, 76]]), 'B');
+
+  // carbon-weave dome
+  for (let y = 15; y <= 36; y++) for (let x = 40; x <= 88; x++) {
+    if (g[y][x] === 'B' && x % 4 < 2 && y % 4 < 2) g[y][x] = 'G';
   }
 
-  // long clock-hand antennae
-  lineF(g, 15, 13, 3, 3, 'Y', 3);
-  lineF(g, 41, 13, 53, 3, 'Y', 3);
-  rectF(g, 1, 1, 4, 4, 'Y'); rectF(g, 2, 2, 2, 2, 'H');
-  rectF(g, 51, 1, 4, 4, 'Y'); rectF(g, 52, 2, 2, 2, 'H');
+  // gold clock dials on the dome
+  const dial = (cx, cy, r) => {
+    ellipseF(g, cx, cy, r, r, 'Y');
+    ellipseF(g, cx, cy, r - 1.4, r - 1.4, 'K');
+    put(g, Math.round(cx), Math.round(cy), 'H');
+  };
+  dial(54, 20, 4.4);
+  dial(73, 26, 3.2);
+  dial(61, 29, 2.4);
+  dial(47, 30, 2.4);
 
-  // forehead clock dial
-  ellipseF(g, DIAL.x, DIAL.y, 10.5, 10.5, 'Y');
-  ellipseF(g, DIAL.x, DIAL.y, 9, 9, 'K');
-  for (let a = 0; a < 360; a += 30) {
-    const rad = (a - 90) * Math.PI / 180;
-    put(g, Math.round(DIAL.x + 7.5 * Math.cos(rad)), Math.round(DIAL.y + 7.5 * Math.sin(rad)),
-      a % 90 === 0 ? 'H' : 'Y');
+  // studs along the upper rim
+  for (const [x, y] of walkPoly(sym([[63, 11], [56, 12], [47, 17], [40, 28], [37, 44]]), 6)) {
+    const rx = Math.round(x), ry = Math.round(y);
+    rectF(g, rx - 1, ry - 1, 3, 3, 'Y');
+    put(g, rx, ry, 'H');
   }
-  lineF(g, DIAL.x, DIAL.y, DIAL.x - 4, DIAL.y - 5, 'H', 1);
-  lineF(g, DIAL.x, DIAL.y, DIAL.x + 5, DIAL.y - 3, 'H', 1);
-  put(g, DIAL.x, DIAL.y, 'H');
 
-  // central gold ridge
-  rectF(g, 27, 28, 2, 12, 'Z');
-  put(g, 27, 28, 'H'); put(g, 28, 28, 'H');
+  // bead "teeth" along the jaw
+  for (const [x, y] of walkPoly(sym([[38, 50], [40, 60], [48, 72], [63, 79]]), 5)) {
+    const rx = Math.round(x), ry = Math.round(y);
+    rectF(g, rx - 1, ry - 1, 3, 3, 'Y');
+    put(g, rx, ry, 'W');
+  }
 
-  // angular red compound eyes with dark rims
-  const rows = [
-    [12, 22], [11, 22], [11, 22], [11, 22], [11, 21], [12, 21],
-    [12, 20], [13, 20], [14, 19], [15, 18], [16, 18], [17, 18],
-  ];
-  rows.forEach(([a, b], i) => {
-    rectF(g, a, 28 + i, b - a + 1, 1, 'D');
-    rectF(g, 55 - b, 28 + i, b - a + 1, 1, 'D');
-    if (i > 0 && i < rows.length - 1 && b - a > 3) {
-      rectF(g, a + 1, 28 + i, b - a - 1, 1, i < 3 ? 'O' : 'R');
-      rectF(g, 55 - b + 1, 28 + i, b - a - 1, 1, i < 3 ? 'O' : 'R');
-    }
+  // clock-hand antennae
+  lineF(g, 64, 36, 27, 14, 'Y', 3);
+  lineF(g, 64, 35, 27, 13, 'H', 1);
+  lineF(g, 39, 27, 44, 19, 'Y', 2);
+  polyF(g, [[14, 6], [24, 8], [30, 16], [20, 14]], 'Y');
+  polyF(g, [[17, 8], [23, 9], [27, 14], [21, 13]], 'H');
+
+  // compound eye: black socket, red body, shadowed lower edge, faceted highlights
+  polyF(g, [[61, 41], [52, 38], [44, 34], [36, 27], [35, 40], [38, 48], [45, 54], [54, 55], [61, 50]], 'K');
+  polyF(g, [[60, 42], [52, 39], [45, 36], [38, 30], [37, 40], [39, 47], [45, 52], [54, 53], [60, 49]], 'R');
+  for (let y = 27; y <= 56; y++) for (let x = 35; x <= 61; x++) {
+    if (g[y][x] === 'R' && g[y + 1][x] === 'K') g[y][x] = 'D';
+  }
+  for (let y = 27; y <= 56; y++) for (let x = 35; x <= 61; x++) {
+    if (g[y][x] === 'R' && (x * 3 + y * 5) % 7 === 0) g[y][x] = 'P';
+  }
+  rectF(g, 44, 38, 3, 2, 'W');
+
+  // nose ridge
+  rectF(g, 61, 41, 6, 19, 'B');
+  rectF(g, 63, 41, 2, 15, 'Y');
+
+  // grille faceplate
+  polyF(g, sym([[63, 60], [52, 60], [55, 69], [63, 74]]), 'G');
+  for (const x of [56, 59, 62, 65, 68, 71]) rectF(g, x, 62, 1, 7, 'K');
+
+  // ear gear
+  ellipseF(g, 36, 44, 4, 4, 'Y');
+  ellipseF(g, 36, 44, 2, 2, 'Z');
+
+  // hub with the red gem
+  ellipseF(g, C, 36, 6, 6, 'Y');
+  ellipseF(g, C, 36, 4.2, 4.2, 'K');
+  ellipseF(g, C, 36, 2.4, 2.4, 'R');
+  put(g, 63, 35, 'P');
+
+  mirrorX(g);
+
+  // torso
+  both([[63, 86], [46, 86], [30, 104], [25, 128], [63, 128]], 'B');
+  lineF(g, 52, 90, 63, 101, 'Y', 2);
+  lineF(g, 75, 90, 64, 101, 'Y', 2);
+  rectF(g, 63, 101, 2, 10, 'Z');
+
+  // spiked shoulder wings
+  [[[20, 96], [4, 72], [18, 86]], [[22, 102], [3, 90], [17, 95]], [[24, 108], [8, 112], [19, 103]]].forEach((f) => {
+    both(f, 'Y');
+    both(shrink(f, 0.68), 'B');
   });
 
-  // gold brow ridges above the eyes
-  rectF(g, 11, 27, 13, 1, 'Y');
-  rectF(g, 32, 27, 13, 1, 'Y');
+  // pauldrons
+  both([[18, 100], [28, 88], [44, 84], [50, 92], [46, 104], [26, 110]], 'Y');
+  both([[21, 100], [30, 90], [43, 87], [47, 93], [44, 102], [27, 107]], 'B');
+  lineF(g, 28, 89, 44, 85, 'H', 1);
 
-  // cheek plates + gold mouth grille
-  rectF(g, 17, 41, 2, 9, 'Y');
-  rectF(g, 37, 41, 2, 9, 'Y');
-  rectF(g, 21, 43, 14, 7, 'Y');
-  for (const bx of [22, 25, 28, 31]) rectF(g, bx, 44, 1, 5, 'K');
+  // collar
+  rectF(g, 51, 83, 25, 5, 'Y');
+  rectF(g, 51, 83, 25, 1, 'H');
 
-  // neck
-  rectF(g, 23, 52, 10, 5, 'K');
-  outlineGrid(g);
-  return g;
-}
+  // cluster of silver clocks on the chest
+  [[40, 97], [50, 93], [47, 104], [37, 106]].forEach(([cx, cy]) => {
+    ellipseF(g, cx, cy, 5, 5, 'S');
+    ellipseF(g, cx, cy, 3.6, 3.6, 'K');
+    put(g, cx, cy, 'W');
+    lineF(g, cx, cy, cx + 2, cy - 2, 'W', 1);
+  });
 
-/* ── pixel art: rider bust for the avatar (128x128) ── */
-function buildBust() {
-  const g = makeGrid(128, 128);
-  const CX = 64;
-
-  stamp(g, buildHelmet(), CX - HELMET_W / 2, 8, 1);
-
-  // neck + collar
-  rectF(g, 52, 66, 24, 10, 'K');
-  rectF(g, 46, 72, 36, 6, 'G');
-  rectF(g, 46, 72, 36, 2, 'Y');
-
-  // armoured shoulders
-  for (let y = 76; y < 128; y++) {
-    const t = (y - 76) / 52;
-    const half = Math.round(20 + 30 * Math.pow(t, 0.6));
-    rectF(g, CX - half, y, half * 2, 1, 'J');
-    rectF(g, CX - half, y, 2, 1, 'Y');
-    rectF(g, CX + half - 2, y, 2, 1, 'Y');
+  // diagonal gold sash: right shoulder down to the left hip
+  const A = [92, 84], B = [48, 118];
+  const dx = B[0] - A[0], dy = B[1] - A[1];
+  const len = Math.hypot(dx, dy);
+  const px = (-dy / len) * 4.5, py = (dx / len) * 4.5;
+  polyF(g, [[A[0] + px, A[1] + py], [A[0] - px, A[1] - py], [B[0] - px, B[1] - py], [B[0] + px, B[1] + py]], 'Y');
+  lineF(g, A[0] + px, A[1] + py, B[0] + px, B[1] + py, 'H', 1);
+  for (let t = 0.12; t < 1; t += 0.13) {
+    const cx = A[0] + dx * t, cy = A[1] + dy * t;
+    lineF(g, cx - px, cy - py, cx + px, cy + py, 'Z', 1);
   }
 
-  // chest plate
-  rectF(g, 46, 88, 36, 26, 'G');
-  rectF(g, 46, 88, 36, 2, 'Y');
-  rectF(g, 62, 90, 4, 22, 'Z');
-
-  // belt + driver buckle
-  rectF(g, 36, 112, 56, 8, 'Y');
-  rectF(g, 54, 106, 20, 20, 'Y');
-  rectF(g, 56, 108, 16, 16, 'K');
-  ellipseF(g, 60, 116, 3, 3, 'R');
-  ellipseF(g, 68, 116, 3, 3, 'R');
-  put(g, 60, 116, 'H'); put(g, 68, 116, 'H');
+  // belt + Ohma Driver
+  rectF(g, 26, 108, 75, 6, 'Y');
+  rectF(g, 26, 108, 75, 1, 'H');
+  polyF(g, [[46, 101], [39, 109], [46, 117]], 'Y');
+  polyF(g, [[81, 101], [88, 109], [81, 117]], 'Y');
+  ellipseF(g, C, 109, 17, 9, 'Y');
+  ellipseF(g, C, 109, 14, 6.5, 'Z');
+  rectF(g, 53, 105, 21, 8, 'K');
+  rectF(g, 55, 107, 17, 4, 'R');
+  for (const x of [56, 59, 62, 65, 68]) put(g, x, 108, 'P');
 
   outlineGrid(g);
   return g;
@@ -296,44 +364,24 @@ function buildCoin() {
   return g;
 }
 
-/* ── pixel art: big clock dial for the banner right side ── */
-function buildClockDial() {
+/* ── pixel art: clock ring used behind the portrait ── */
+function buildClockRing() {
   const S = 56, C = 28;
   const g = makeGrid(S, S);
   ellipseF(g, C, C, 27, 27, 'Y');
-  ellipseF(g, C, C, 25, 25, 'K');
-  ellipseF(g, C, C, 23, 23, 'J');
-  ellipseF(g, C, C, 21, 21, 'K');
-  for (let a = 0; a < 360; a += 30) {
+  ellipseF(g, C, C, 24.5, 24.5, '.');
+  for (let a = 0; a < 360; a += 15) {
     const rad = (a - 90) * Math.PI / 180;
-    const r = 19;
     const major = a % 90 === 0;
-    const x = Math.round(C + r * Math.cos(rad));
-    const y = Math.round(C + r * Math.sin(rad));
-    rectF(g, x - (major ? 1 : 0), y - (major ? 1 : 0), major ? 2 : 1, major ? 2 : 1, major ? 'H' : 'Y');
+    const r1 = major ? 19 : 21.5, r2 = 23.5;
+    lineF(g, C + r1 * Math.cos(rad), C + r1 * Math.sin(rad), C + r2 * Math.cos(rad), C + r2 * Math.sin(rad), major ? 'H' : 'Y', 1);
   }
-  return g;
-}
-
-function buildClockHand(len, thick) {
-  const S = 56, C = 28;
-  const g = makeGrid(S, S);
-  rectF(g, C - Math.floor(thick / 2), C - len, thick, len, 'H');
   return g;
 }
 
 function star(g, x, y, ch) {
   put(g, x, y, ch); put(g, x - 1, y, ch); put(g, x + 1, y, ch);
   put(g, x, y - 1, ch); put(g, x, y + 1, ch);
-}
-
-function drawHpBar(g, x, y, w, h) {
-  rectF(g, x, y, w, h, 'K');
-  rectF(g, x + 2, y + 2, w - 4, h - 4, 'G');
-  const fill = Math.round((w - 4) * 0.8);
-  rectF(g, x + 2, y + 2, fill, h - 4, 'M');
-  for (let tx = x + 2 + 28; tx < x + 2 + fill; tx += 28) rectF(g, tx, y + 2, 1, h - 4, 'K');
-  rectF(g, x + 2, y + 2, 4, h - 4, 'Y');
 }
 
 const CRT_DEFS = (th) => `<defs>
@@ -345,6 +393,9 @@ const CRT_DEFS = (th) => `<defs>
 <radialGradient id="vig" cx="50%" cy="50%" r="72%">
 <stop offset="55%" stop-color="${th.vig}" stop-opacity="0"/><stop offset="100%" stop-color="${th.vig}" stop-opacity="${th.vigOp}"/>
 </radialGradient>
+<radialGradient id="halo" cx="50%" cy="50%" r="50%">
+<stop offset="0" stop-color="${th.halo}" stop-opacity="${th.haloOp}"/><stop offset="100%" stop-color="${th.halo}" stop-opacity="0"/>
+</radialGradient>
 <filter id="glow" x="-20%" y="-40%" width="140%" height="180%">
 <feGaussianBlur stdDeviation="${th.glowStd}" result="b"/>
 <feComponentTransfer in="b" result="b2"><feFuncA type="linear" slope="${th.glowOp}"/></feComponentTransfer>
@@ -353,11 +404,11 @@ const CRT_DEFS = (th) => `<defs>
 </defs>`;
 
 const CRT_CSS = `@keyframes twinkle{0%,100%{opacity:.12}50%{opacity:.9}}
-@keyframes eyeGlow{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes eyeGlow{0%,100%{opacity:1}50%{opacity:.6}}
 @keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
 @keyframes tick{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @keyframes flick{0%,100%{opacity:1}42%{opacity:.94}44%{opacity:1}71%{opacity:.9}73%{opacity:1}}
-@keyframes sweep{0%{transform:translateY(-40px)}100%{transform:translateY(400px)}}
+@keyframes sweep{0%{transform:translateY(-40px)}100%{transform:translateY(440px)}}
 .eye{animation:eyeGlow 2.6s ease-in-out infinite}
 .blink{animation:blink 1.1s steps(1) infinite}
 .tw{animation:twinkle 2.8s ease-in-out infinite}
@@ -365,86 +416,87 @@ const CRT_CSS = `@keyframes twinkle{0%,100%{opacity:.12}50%{opacity:.9}}
 .crt{animation:flick 5s steps(1) infinite}
 .sweep{animation:sweep 7s linear infinite}`;
 
+const RIDER_CLS = { R: 'eye', P: 'eye' };
+
+const SKILL_BARS = [
+  { label: 'JAVA', fill: 0.94, color: '#E63946' },
+  { label: 'SPRING', fill: 0.86, color: '#6DB33F' },
+  { label: 'VUE', fill: 0.72, color: '#41B883' },
+];
+
 function buildBanner(name) {
   const th = THEMES[name];
-  const W = 1200, H = 360;
+  const W = 1200, H = 400;
   const g = makeGrid(W, H);
 
-  const HX = 56, HY = 20, HS = 5;
-  stamp(g, buildHelmet(), HX, HY, HS);
-
-  const dialCx = HX + DIAL.x * HS + 2;
-  const dialCy = HY + DIAL.y * HS + 2;
+  // portrait
+  const PX = 36, PY = 8, PS = 3;
+  const riderRects = emitRects(buildRider(), th, 0, 0, RIDER_CLS);
+  const PCX = PX + 64 * PS, PCY = PY + 64 * PS;
+  const ringG = makeGrid(W, H);
+  stamp(ringG, buildClockRing(), PCX - 28 * 8, PCY - 28 * 8, 8);
+  const ringRects = emitRects(ringG, { Y: th.Y, H: th.H });
 
   // title block
-  const TX = 384;
-  drawText(g, 'KAMEN RIC1ER', TX + 2, 72, 5, 'K');
-  drawText(g, 'KAMEN RIC1ER', TX, 70, 5, 'Y');
-  rectF(g, TX, 116, textW('KAMEN RIC1ER', 5), 3, 'Y');
-  drawText(g, 'JAVA / SPRING / VUE', TX + 2, 144, 2, 'K');
-  drawText(g, 'JAVA / SPRING / VUE', TX, 142, 2, 'C');
-  drawText(g, '- RIDER OF THE JVM -', TX + 2, 172, 2, 'K');
-  drawText(g, '- RIDER OF THE JVM -', TX, 170, 2, 's');
-  drawText(g, '> PRESS START', TX, 222, 2, 'F');
+  const TX = 480;
+  drawText(g, 'STAGE 01 // JAVA RIDER', TX, 42, 2, 's');
+  drawText(g, 'KAMEN RIC1ER', TX + 3, 83, 7, 'K');
+  drawText(g, 'KAMEN RIC1ER', TX, 80, 7, 'Y');
+  rectF(g, TX, 140, textW('KAMEN RIC1ER', 7), 4, 'Y');
+  drawText(g, 'BACKEND DEVELOPER', TX + 2, 166, 2, 'K');
+  drawText(g, 'BACKEND DEVELOPER', TX, 164, 2, 'C');
+  drawText(g, 'JAVA / SPRING / VUE', TX + 2, 192, 2, 'K');
+  drawText(g, 'JAVA / SPRING / VUE', TX, 190, 2, 's');
 
-  drawText(g, 'HP', 84, 326, 2, 'C');
-  drawHpBar(g, 120, 324, 220, 20);
-  drawText(g, '1UP', 1046, 316, 2, 'Y');
+  // skill bars
+  SKILL_BARS.forEach((s, i) => {
+    const y = 232 + i * 30;
+    drawText(g, s.label, TX, y + 3, 2, 'C');
+    const bx = TX + 96, bw = 300, bh = 18;
+    rectF(g, bx, y, bw, bh, 'K');
+    rectF(g, bx + 2, y + 2, bw - 4, bh - 4, 'G');
+    const fill = Math.round((bw - 4) * s.fill);
+    for (let x = bx + 2; x < bx + 2 + fill; x += 12) rectF(g, x, y + 2, 10, bh - 4, `s${i}`);
+    rectF(g, bx + 2, y + 2, 6, bh - 4, 'W');
+  });
 
-  // right side: big clock dial
-  const CX = 1000, CY = 172, CS = 4;
-  const clockG = makeGrid(W, H);
-  stamp(clockG, buildClockDial(), CX - 28 * CS, CY - 28 * CS, CS);
-  const clockRects = emitRects(clockG, th);
+  drawText(g, '> PRESS START', TX, 336, 2, 'F');
+  drawText(g, '1UP', 1160 - textW('1UP', 2), 330, 2, 'Y');
+  drawText(g, '000000', 1160 - textW('000000', 2), 354, 2, 's');
 
-  const handG = makeGrid(W, H);
-  stamp(handG, buildClockHand(18, 2), CX - 28 * CS, CY - 28 * CS, CS);
-  const handRects = emitRects(handG, th);
+  star(g, 700, 30, 'T');
+  star(g, 1120, 60, 'U');
+  star(g, 960, 320, 'T');
+  star(g, 640, 340, 'U');
 
-  const hourG = makeGrid(W, H);
-  stamp(hourG, buildClockHand(11, 3), CX - 28 * CS, CY - 28 * CS, CS);
-  const hourRects = emitRects(hourG, th);
+  const pal = { ...th };
+  SKILL_BARS.forEach((s, i) => { pal[`s${i}`] = s.color; });
+  const rects = emitRects(g, pal);
 
-  stamp(g, buildCoin(), 1100, 26, 3);
-
-  star(g, 700, 40, 'T');
-  star(g, 862, 300, 'U');
-  star(g, 780, 250, 'T');
-  star(g, 1180, 92, 'U');
-  star(g, 340, 300, 'T');
-
-  const rects = emitRects(g, th);
-
-  // title ghosts (chromatic aberration)
   const titleG = makeGrid(W, H);
-  drawText(titleG, 'KAMEN RIC1ER', TX, 70, 5, 'Y');
+  drawText(titleG, 'KAMEN RIC1ER', TX, 80, 7, 'Y');
   const ghostA = emitRects(titleG, { Y: th.ghostA });
   const ghostB = emitRects(titleG, { Y: th.ghostB });
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="Kamen Ric1er pixel banner, Ohma Zi-O style helmet">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Kamen Ric1er pixel banner: Ohma Zi-O style rider portrait">
 ${CRT_DEFS(th)}
 <style>
 ${CRT_CSS}
-.secondHand{transform-box:view-box;transform-origin:${dialCx}px ${dialCy}px;animation:tick 60s steps(60) linear infinite}
-.minuteHand{transform-box:view-box;transform-origin:${CX}px ${CY}px;animation:tick 360s steps(60) linear infinite}
-.hourHand{transform-box:view-box;transform-origin:${CX}px ${CY}px;animation:tick 4320s steps(24) linear infinite}
+.ring{transform-box:view-box;transform-origin:${PCX}px ${PCY}px;animation:tick 180s linear infinite}
 </style>
-<rect width="1200" height="360" fill="url(#bg)"/>
-<rect width="1200" height="360" fill="url(#dots)"/>
+<rect width="${W}" height="${H}" fill="url(#bg)"/>
+<rect width="${W}" height="${H}" fill="url(#dots)"/>
+<ellipse cx="${PCX}" cy="${PCY}" rx="230" ry="230" fill="url(#halo)"/>
 <g class="crt">
-<g>${clockRects.join('')}</g>
-<g class="hourHand">${hourRects.join('')}</g>
-<g class="minuteHand" filter="url(#glow)">${handRects.join('')}</g>
-<rect x="${CX - 6}" y="${CY - 6}" width="12" height="12" fill="${th.E}"/>
+<g class="ring" opacity="0.55">${ringRects.join('')}</g>
+<g transform="translate(${PX},${PY}) scale(${PS})" filter="url(#glow)">${riderRects.join('')}</g>
 <g opacity="${th.ghostOp}" transform="translate(-4,0)">${ghostA.join('')}</g>
 <g opacity="${th.ghostOp}" transform="translate(4,0)">${ghostB.join('')}</g>
 <g filter="url(#glow)">${rects.join('')}</g>
-<rect class="secondHand" x="${dialCx - 1.5}" y="${dialCy - 34}" width="3" height="34" fill="${th.H}"/>
-<rect x="${dialCx - 2.5}" y="${dialCy - 2.5}" width="5" height="5" fill="${th.E}"/>
 </g>
-<rect width="1200" height="360" fill="url(#scan)"/>
-<rect class="sweep" x="0" y="0" width="1200" height="40" fill="${th.glow}" opacity="0.07"/>
-<rect width="1200" height="360" fill="url(#vig)"/>
+<rect width="${W}" height="${H}" fill="url(#scan)"/>
+<rect class="sweep" x="0" y="0" width="${W}" height="40" fill="${th.glow}" opacity="0.07"/>
+<rect width="${W}" height="${H}" fill="url(#vig)"/>
 </svg>`;
 }
 
@@ -488,7 +540,7 @@ const TECH = [
 
 function buildBadgeRow(entries, th, aria) {
   const scale = 2, H = 34, gap = 14, maxW = 560;
-  const widths = entries.map((e) => e.label.length * 6 * scale - 2 + 28);
+  const widths = entries.map((e) => e.label.length * 6 * scale - 2 + 40);
   const rows = [];
   let cur = [], curW = 0;
   entries.forEach((e, i) => {
@@ -510,14 +562,59 @@ function buildBadgeRow(entries, th, aria) {
       rectF(g, 0, 0, w, H, 'K');
       rectF(g, 2, 2, w - 4, H - 4, 'Z');
       rectF(g, 4, 4, w - 8, H - 8, 'b');
-      const tw = e.label.length * 12 - 2;
-      drawText(g, e.label, Math.round((w - tw) / 2), 10, scale, 'x');
-      rects.push(...emitRects(g, { K: th.K, Z: e.color, b: th.chipBg, x: th.chipText }, x, y));
+      // item gem
+      const gx = 12, gy = 11;
+      rectF(g, gx + 2, gy, 4, 1, 'c');
+      rectF(g, gx + 1, gy + 1, 6, 4, 'c');
+      rectF(g, gx, gy + 2, 8, 2, 'c');
+      rectF(g, gx + 2, gy + 7, 4, 1, 'c');
+      rectF(g, gx + 2, gy + 2, 2, 2, 'w');
+      drawText(g, e.label, 30, 10, scale, 'x');
+      rects.push(...emitRects(g, { K: th.K, Z: e.color, b: th.chipBg, x: th.chipText, c: e.color, w: '#FFFFFF' }, x, y));
       x += w + gap;
     }
     y += H + gap;
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="${aria}">${rects.join('')}</svg>`;
+}
+
+/* ── quest log panel ── */
+const QUESTS = [
+  ['MAIN', 'SPRING BOOT FORUM - REDIS + KAFKA'],
+  ['SIDE', 'RPC FRAMEWORK ON NACOS - NETTY'],
+  ['STUDY', 'JDK SOURCE CODE READING'],
+  ['LEARN', 'LANGCHAIN / LANGGRAPH NOTES'],
+];
+
+function questSvg(th) {
+  const W = 760, rowH = 26, top = 52;
+  const H = top + QUESTS.length * rowH + 18;
+  const g = makeGrid(W, H);
+  rectF(g, 0, 0, W, H, 'K');
+  rectF(g, 2, 2, W - 4, H - 4, 'Y');
+  rectF(g, 4, 4, W - 8, H - 8, 'p');
+  rectF(g, 4, 4, W - 8, 30, 'K');
+  for (const [x, y] of [[2, 2], [W - 3, 2], [2, H - 3], [W - 3, H - 3]]) put(g, x, y, '.');
+  drawText(g, 'QUEST LOG', 18, 15, 2, 'Y');
+  drawText(g, 'IN PROGRESS', W - 18 - textW('IN PROGRESS', 1), 18, 1, 's');
+  QUESTS.forEach(([tag, text], i) => {
+    const y = top + i * rowH;
+    drawText(g, tag, 22, y + 4, 2, 'Y');
+    rectF(g, 22 + 6 * 12 + 4, y, 2, 18, 'Y');
+    drawText(g, text, 22 + 6 * 12 + 18, y + 4, 2, 'C');
+    if (i < QUESTS.length - 1) for (let x = 22; x < W - 22; x += 6) put(g, x, y + rowH - 2, 'l');
+  });
+  const rects = emitRects(g, { K: th.K, Y: th.Y, p: th.panelBg, s: th.s, C: th.C, l: th.panelLine });
+  const curX = 22 + 6 * 12 + 18 + textW(QUESTS[QUESTS.length - 1][1], 2) + 8;
+  const curY = top + (QUESTS.length - 1) * rowH + 4;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Quest log: ${QUESTS.map((q) => `${q[0]} ${q[1]}`).join(' / ')}">
+<style>
+@keyframes cur{0%,49%{transform:scaleX(1)}50%,100%{transform:scaleX(0)}}
+.cur{transform-box:fill-box;transform-origin:left center;animation:cur .9s steps(1) infinite}
+</style>
+${rects.join('')}
+<rect class="cur" x="${curX}" y="${curY}" width="10" height="14" fill="${th.cursor}"/>
+</svg>`;
 }
 
 /* ── pixel section headings ── */
@@ -605,7 +702,7 @@ function headingSvg(h, th) {
   const W = iconW + gap + tw + 26;
   const H = 36;
   const g = makeGrid(W, H);
-  stamp(g, ICONS[h.icon].map((r) => r.split('')), 0, 0, scale);
+  stampMap(g, ICONS[h.icon], 0, 0, scale);
   drawText(g, h.text, iconW + gap, 7, scale, 'h');
   const rects = emitRects(g, { Y: th.Y, J: th.J, K: th.K, R: th.R, h: th.heading });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${h.text}">
@@ -666,12 +763,10 @@ ${body}
 /* ── square avatar (rendered to PNG for the GitHub profile picture) ── */
 function avatarSvg() {
   const th = THEMES.dark;
-  const S = 128;
-  const g = makeGrid(S, S);
-  stamp(g, buildBust(), 0, 0, 1);
-  const rects = emitRects(g, th);
-  const dialCx = 64 - HELMET_W / 2 + DIAL.x + 0.5;
-  const dialCy = 8 + DIAL.y + 0.5;
+  const riderRects = emitRects(buildRider(), th, 0, 0, RIDER_CLS);
+  const ringG = makeGrid(128, 128);
+  stamp(ringG, buildClockRing(), 64 - 28 * 2, 64 - 28 * 2, 2);
+  const ringRects = emitRects(ringG, { Y: th.Y, H: th.H });
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128" shape-rendering="crispEdges" role="img" aria-label="Pixel Ohma Zi-O avatar">
 <defs>
 <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
@@ -682,20 +777,24 @@ function avatarSvg() {
 <radialGradient id="vig" cx="50%" cy="45%" r="70%">
 <stop offset="55%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.6"/>
 </radialGradient>
+<radialGradient id="halo" cx="50%" cy="50%" r="50%">
+<stop offset="0" stop-color="${th.halo}" stop-opacity="0.35"/><stop offset="100%" stop-color="${th.halo}" stop-opacity="0"/>
+</radialGradient>
 <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-<feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+<feGaussianBlur stdDeviation="1.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
 </filter>
 </defs>
 <style>
-@keyframes eyeGlow{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes eyeGlow{0%,100%{opacity:1}50%{opacity:.6}}
 @keyframes tick{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 .eye{animation:eyeGlow 2.6s ease-in-out infinite}
-.secondHand{transform-box:view-box;transform-origin:${dialCx}px ${dialCy}px;animation:tick 60s steps(60) linear infinite}
+.ring{transform-box:view-box;transform-origin:64px 64px;animation:tick 180s linear infinite}
 </style>
 <rect width="128" height="128" fill="url(#bg)"/>
 <rect width="128" height="128" fill="url(#dots)"/>
-<g filter="url(#glow)">${rects.join('')}</g>
-<rect class="secondHand" x="${dialCx - 0.5}" y="${dialCy - 7}" width="1" height="7" fill="${th.H}"/>
+<ellipse cx="64" cy="64" rx="62" ry="62" fill="url(#halo)"/>
+<g class="ring" opacity="0.5">${ringRects.join('')}</g>
+<g filter="url(#glow)">${riderRects.join('')}</g>
 <rect width="128" height="128" fill="url(#scan)"/>
 <rect width="128" height="128" fill="url(#vig)"/>
 </svg>`;
@@ -710,6 +809,7 @@ function main() {
     writeFileSync(join(OUT, `badge-email-${name}.svg`), buildBadgeRow([{ label: 'EMAIL', color: '#E63946' }], th, 'email badge'));
     writeFileSync(join(OUT, `badge-github-${name}.svg`), buildBadgeRow([{ label: 'GITHUB', color: name === 'dark' ? '#C9CCD4' : '#4A4E58' }], th, 'github badge'));
     writeFileSync(join(OUT, `typing-${name}.svg`), typingSvg(th));
+    writeFileSync(join(OUT, `quest-${name}.svg`), questSvg(th));
     for (const h of HEADINGS) {
       writeFileSync(join(OUT, `heading-${h.slug}-${name}.svg`), headingSvg(h, th));
     }
@@ -721,4 +821,4 @@ function main() {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
 
-export { THEMES, FONT, makeGrid, put, rectF, ellipseF, lineF, outlineGrid, emitRects, drawText, textW };
+export { THEMES, FONT, makeGrid, put, rectF, ellipseF, lineF, polyF, mirrorX, outlineGrid, emitRects, drawText, textW, buildRider };

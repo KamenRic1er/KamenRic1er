@@ -1,8 +1,9 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 
+const GEN_DIR = process.env.GEN_DIR || join(process.cwd(), 'assets', 'generated');
 const A = (f) => readFileSync(join(process.cwd(), 'assets', f), 'utf8').trim();
-const G = (f) => A(join('generated', f));
+const G = (f) => readFileSync(join(GEN_DIR, f), 'utf8').trim();
 const outFile = process.argv[2];
 if (!outFile) {
   console.error('usage: node tools/build_preview.mjs <out.html>');
@@ -68,6 +69,8 @@ const template = `<!DOCTYPE html>
   ${pair('HEADING_about')}
   <p>Backend developer with the belt always on. I build services with <b>Java &amp; Spring</b>, craft interfaces with <b>Vue</b>, and read JDK source code for fun. RPC frameworks, forums, weird side quests &mdash; if it compiles, it rides.</p>
 
+  ${pair('QUEST', 'mid')}
+
   ${pair('HEADING_tech')}
   ${pair('TECH', 'badges')}
 
@@ -120,6 +123,7 @@ for (const name of ['dark', 'light']) {
   swap(`DIVIDER_${name.toUpperCase()}`, A(`divider-${name}.svg`));
   swap(`DIVIDER2_${name.toUpperCase()}`, A(`divider-${name}.svg`));
   swap(`TECH_${name.toUpperCase()}`, A(`tech-${name}.svg`));
+  swap(`QUEST_${name.toUpperCase()}`, A(`quest-${name}.svg`));
   swap(`BADGE_EMAIL_${name.toUpperCase()}`, A(`badge-email-${name}.svg`));
   swap(`BADGE_GITHUB_${name.toUpperCase()}`, A(`badge-github-${name}.svg`));
   swap(`STATS_${name.toUpperCase()}`, G(`stats-${name}.svg`));

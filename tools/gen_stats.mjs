@@ -16,11 +16,11 @@ const HDRS = {
 const PAL = {
   dark: {
     a: '#101218', b: '#E63946', c: '#F2F2EE', d: '#9AA0AE',
-    e: '#FFC300', f: '#23252F', g: '#161822',
+    e: '#FFC300', f: '#23252F', g: '#161822', k: '#0A0A0E',
   },
   light: {
     a: '#FFFDF8', b: '#C8102E', c: '#1A1A1F', d: '#6E737E',
-    e: '#B26B00', f: '#E7E1D3', g: '#F5F0E4',
+    e: '#B26B00', f: '#E7E1D3', g: '#F5F0E4', k: '#1A1A1F',
   },
 };
 
@@ -164,14 +164,17 @@ const clean = (str, max) => {
 
 function card(w, h, pal) {
   const g = makeGrid(w, h);
-  rectF(g, 0, 0, w, h, 'b');
-  rectF(g, 3, 3, w - 6, h - 6, 'a');
-  for (const [x, y] of [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]]) put(g, x, y, '.');
-  put(g, 1, 1, '.');
-  put(g, w - 2, 1, '.');
-  put(g, 1, h - 2, '.');
-  put(g, w - 2, h - 2, '.');
+  rectF(g, 0, 0, w, h, 'k');
+  rectF(g, 2, 2, w - 4, h - 4, 'e');
+  rectF(g, 4, 4, w - 8, h - 8, 'a');
+  rectF(g, 4, 4, w - 8, 28, 'k');
+  for (const [x, y] of [[2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3]]) put(g, x, y, '.');
   return g;
+}
+
+function title(g, w, text, right) {
+  drawText(g, text, 16, 13, 2, 'e');
+  if (right) drawText(g, right, w - 16 - textW(right, 1), 17, 1, 'd');
 }
 
 function svg(g, pal, w, h, aria) {
@@ -181,8 +184,7 @@ function svg(g, pal, w, h, aria) {
 function statsSvg(data, pal) {
   const W = 460, H = 200;
   const g = card(W, H, pal);
-  drawText(g, 'SCORE BOARD', 20, 18, 2, 'e');
-  drawText(g, 'KAMEN RIC1ER // GITHUB', 20, 44, 1, 'd');
+  title(g, W, 'SCORE BOARD', 'GITHUB');
   const rows = [
     ['REPOS', data.repos],
     ['STARS', data.stars],
@@ -190,11 +192,11 @@ function statsSvg(data, pal) {
     ['CONTRIB 1Y', data.contrib],
   ];
   rows.forEach(([label, n], i) => {
-    const y = 72 + i * 29;
-    drawText(g, label, 22, y + 2, 1, 'd');
+    const y = 46 + i * 36;
+    drawText(g, label, 20, y + 8, 1, 'd');
     const val = fmt(n);
-    drawText(g, val, W - 30 - textW(val, 3), y - 7, 3, 'c');
-    for (let x = 22; x < W - 22; x += 5) put(g, x, y + 20, 'f');
+    drawText(g, val, W - 24 - textW(val, 3), y, 3, 'c');
+    if (i < rows.length - 1) for (let x = 20; x < W - 20; x += 6) put(g, x, y + 29, 'f');
   });
   return svg(g, pal, W, H, 'GitHub stats card');
 }
@@ -202,8 +204,7 @@ function statsSvg(data, pal) {
 function streakSvg(data, pal) {
   const W = 460, H = 200;
   const g = card(W, H, pal);
-  drawText(g, 'STREAK BOARD', 20, 18, 2, 'e');
-  drawText(g, 'LAST 365 DAYS', 20, 44, 1, 'd');
+  title(g, W, 'STREAK BOARD', 'LAST 365 DAYS');
   const s = data.streak || { current: null, longest: null };
   const cols = [
     ['CURRENT', s.current],
@@ -213,19 +214,18 @@ function streakSvg(data, pal) {
   cols.forEach(([label, n], i) => {
     const cx = 82 + i * 148;
     const val = fmt(n);
-    drawText(g, val, Math.round(cx - textW(val, 3) / 2), 78, 3, i === 0 ? 'b' : 'c');
-    drawText(g, label, Math.round(cx - textW(label, 1) / 2), 122, 1, 'd');
+    drawText(g, val, Math.round(cx - textW(val, 3) / 2), 62, 3, i === 0 ? 'b' : 'c');
+    drawText(g, label, Math.round(cx - textW(label, 1) / 2), 104, 1, 'd');
   });
-  for (let x = 22; x < W - 22; x += 5) put(g, x, 148, 'f');
-  drawText(g, 'KEEP RIDING', Math.round(W / 2 - textW('KEEP RIDING', 1) / 2), 164, 1, 'e');
+  for (let x = 20; x < W - 20; x += 6) put(g, x, 134, 'f');
+  drawText(g, 'KEEP RIDING', Math.round(W / 2 - textW('KEEP RIDING', 2) / 2), 152, 2, 'e');
   return svg(g, pal, W, H, 'GitHub streak card');
 }
 
 function langsSvg(langs, pal) {
   const W = 460, H = 200;
   const g = card(W, H, pal);
-  drawText(g, 'TOP LANGS', 20, 18, 2, 'e');
-  drawText(g, 'BY BYTES', 20, 44, 1, 'd');
+  title(g, W, 'TOP LANGS', 'BY BYTES');
 
   const total = langs.reduce((s, l) => s + l.bytes, 0) || 1;
   const max = langs[0] ? langs[0].bytes : 1;
@@ -233,27 +233,28 @@ function langsSvg(langs, pal) {
   langs.forEach((l, i) => {
     const key = String(i + 1);
     palWithColors[key] = LANG_COLORS[l.name] || FALLBACK_COLORS[i % FALLBACK_COLORS.length];
-    const y = 64 + i * 22;
+    const y = 46 + i * 24;
     const label = clean(l.name, 10);
-    drawText(g, label, 22, y + 1, 1, 'c');
+    drawText(g, label, 20, y + 3, 1, 'c');
     const bx = 100, bw = 256;
-    rectF(g, bx, y - 1, bw, 10, 'f');
+    rectF(g, bx, y, bw, 12, 'f');
     const w = Math.max(6, Math.round((bw - 2) * (l.bytes / max)));
-    for (let x = bx + 1; x < bx + 1 + w - 4; x += 6) rectF(g, x, y + 1, 5, 6, key);
+    for (let x = bx + 1; x < bx + 1 + w - 4; x += 6) rectF(g, x, y + 2, 5, 8, key);
     const pct = ((l.bytes / total) * 100).toFixed(1);
-    drawText(g, `${pct}%`, W - 22 - textW(`${pct}%`, 1), y + 1, 1, 'd');
+    drawText(g, `${pct}%`, W - 20 - textW(`${pct}%`, 1), y + 3, 1, 'd');
   });
   return svg(g, palWithColors, W, H, 'Top languages card');
 }
 
 function pinSvg(repo, pal) {
-  const W = 400, H = 104;
+  const W = 400, H = 108;
   const g = card(W, H, pal);
-  drawText(g, clean(repo.name, 16), 18, 16, 2, 'c');
-  drawText(g, clean(repo.description, 44) || '- NO DESCRIPTION -', 18, 44, 1, 'd');
-  drawText(g, `STARS ${fmt(repo.stars)}`, 18, 72, 1, 'e');
+  drawText(g, clean(repo.name, 16), 16, 13, 2, 'e');
   const lang = clean(repo.lang, 12) || 'CODE';
-  drawText(g, lang, W - 18 - textW(lang, 1), 72, 1, 'd');
+  drawText(g, lang, W - 16 - textW(lang, 1), 17, 1, 'd');
+  drawText(g, clean(repo.description, 44) || '- NO DESCRIPTION -', 18, 48, 1, 'd');
+  drawText(g, `STARS ${fmt(repo.stars)}`, 18, 74, 1, 'e');
+  for (let x = 18; x < W - 18; x += 6) put(g, x, 88, 'f');
   return svg(g, pal, W, H, `Project card: ${repo.name}`);
 }
 

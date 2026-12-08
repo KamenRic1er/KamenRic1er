@@ -16,6 +16,7 @@
   · The ABOUT paragraph is starter copy - edit it freely.
   · All pixel art is generated: tweak tools/gen_pixel_assets.mjs
     and re-run   node tools/gen_pixel_assets.mjs
+  · The quest log lines live in QUESTS inside the same script.
   · Cards: node tools/gen_stats.mjs   (GITHUB_TOKEN adds the 1y
     contribution count and the streak numbers; without it those
     fields show '?')
@@ -32,7 +33,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="assets/banner-light.svg" />
-  <img alt="Kamen Ric1er - pixel Ohma Zi-O Kamen Rider banner" src="assets/banner-light.svg" width="100%" />
+  <img alt="Kamen Ric1er - pixel Ohma Zi-O Kamen Rider portrait, level bars and press start" src="assets/banner-light.svg" width="100%" />
 </picture>
 
 <!-- ══════════════ TYPING ══════════════ -->
@@ -56,6 +57,13 @@
 </picture>
 
 Backend developer with the belt always on. I build services with **Java & Spring**, craft interfaces with **Vue**, and read JDK source code for fun. RPC frameworks, forums, weird side quests — if it compiles, it rides.
+
+<!-- ══════════════ QUEST LOG ══════════════ -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/quest-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="assets/quest-light.svg" />
+  <img alt="Quest log: Spring Boot forum, RPC framework on Nacos, JDK source reading, langchain notes" src="assets/quest-light.svg" width="760" />
+</picture>
 
 <!-- ══════════════ TECH STACK ══════════════ -->
 <picture>
