@@ -116,8 +116,10 @@ function emitRects(g, pal, cls = {}) {
    grille faceplate, gold bead jaw, spiked shoulder wings, diagonal gold sash,
    a cluster of silver clocks on the chest and the Ohma Driver on the belt. */
 function buildRider() {
-  const g = makeGrid(128, 128);
+  const body = makeGrid(128, 128);
+  let g = makeGrid(128, 128);
   const C = 63.5;
+  const HEAD_DY = 4;
   const sym = (pts) => [...pts, ...pts.slice().reverse().map(([x, y]) => [127 - x, y])];
   const mir = (pts) => pts.map(([x, y]) => [127 - x, y]);
   const both = (pts, ch) => { polyF(g, pts, ch); polyF(g, mir(pts), ch); };
@@ -126,9 +128,6 @@ function buildRider() {
     const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
     return pts.map(([x, y]) => [cx + (x - cx) * k, cy + (y - cy) * k]);
   };
-
-  // neck
-  rectF(g, 56, 72, 16, 16, 'B');
 
   // helmet: gold rim around a black shell
   polyF(g, sym([[63, 11], [56, 12], [47, 17], [40, 28], [37, 44], [40, 60], [48, 72], [63, 79]]), 'Y');
@@ -201,6 +200,11 @@ function buildRider() {
   put(g, 63, 35, 'P');
 
   mirrorX(g);
+  const head = g;
+  g = body;
+
+  // neck and trapezius: wide enough that the head sits on the shoulders
+  polyF(g, sym([[63, 66], [52, 68], [40, 88], [63, 88]]), 'B');
 
   // torso
   both([[63, 86], [46, 86], [30, 104], [25, 128], [63, 128]], 'B');
@@ -219,9 +223,10 @@ function buildRider() {
   both([[21, 100], [30, 90], [43, 87], [47, 93], [44, 102], [27, 107]], 'B');
   lineF(g, 28, 89, 44, 85, 'H', 1);
 
-  // collar
-  rectF(g, 51, 83, 25, 5, 'Y');
-  rectF(g, 51, 83, 25, 1, 'H');
+  // collar: a dark gold chevron that follows the jaw line
+  polyF(g, [[45, 77], [63, 85], [82, 77], [84, 81], [63, 89], [43, 81]], 'Z');
+  lineF(g, 46, 78, 62, 85, 'Y', 1);
+  lineF(g, 81, 78, 65, 85, 'Y', 1);
 
   // cluster of silver clocks on the chest
   [[40, 97], [50, 93], [47, 104], [37, 106]].forEach(([cx, cy]) => {
@@ -253,6 +258,8 @@ function buildRider() {
   rectF(g, 53, 105, 21, 8, 'K');
   rectF(g, 55, 107, 17, 4, 'R');
   for (const x of [56, 59, 62, 65, 68]) put(g, x, 108, 'P');
+
+  stamp(g, head, 0, HEAD_DY, 1);
 
   outlineGrid(g);
   return g;
