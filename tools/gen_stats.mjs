@@ -1,6 +1,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
-import { makeGrid, put, rectF, emitRects, drawText, FONT } from './gen_pixel_assets.mjs';
+import { makeGrid, put, rectF, emitRects, drawText, textW, FONT } from './gen_pixel_assets.mjs';
 
 const LOGIN = process.env.GH_LOGIN || 'KamenRic1er';
 const TOKEN = process.env.GITHUB_TOKEN || '';
@@ -30,6 +31,14 @@ const LANG_COLORS = {
   Kotlin: '#A97BFF', SQL: '#E38C00', Dockerfile: '#384D54',
 };
 const PIN_REPOS = ['community', 'MyRPC', 'JDKSourceLearn', 'atguigu-note'];
+// The pixel font is ASCII-only, so Chinese repo descriptions cannot be drawn.
+// These English lines are used instead; edit them freely.
+const PIN_DESC = {
+  community: 'Spring Boot forum with Redis and Kafka',
+  MyRPC: 'RPC framework on Nacos - Socket and Netty',
+  JDKSourceLearn: 'JDK source code reading notes',
+  'atguigu-note': 'AI course notes: langchain / langgraph',
+};
 const FALLBACK_COLORS = ['#E63946', '#FFC300', '#2A9D8F', '#8E7DBE', '#F4A261', '#4D96FF'];
 
 async function gh(path) {
@@ -49,25 +58,49 @@ async function graphql(query, variables) {
   return json.data;
 }
 
-const CONTRIB_QUERY = `query($login: String!, $from: DateTime!) {
+const CONTRIB_QUERY = `query($login: String!, $from: DateTime!, $to: DateTime!) {
   user(login: $login) {
-    contributionsCollection(from: $from) {
-      contributionCalendar { totalContributions }
+    contributionsCollection(from: $from, to: $to) {
+      contributionCalendar {
+        totalContributions
+        weeks { contributionDays { date contributionCount } }
+      }
     }
   }
 }`;
+
+function streaks(days) {
+  const today = new Date().toISOString().slice(0, 10);
+  const list = days.filter((d) => d.date <= today).sort((a, b) => a.date.localeCompare(b.date));
+  let longest = 0, run = 0;
+  for (const d of list) {
+    if (d.contributionCount > 0) { run++; longest = Math.max(longest, run); } else run = 0;
+  }
+  let current = 0;
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (list[i].contributionCount > 0) current++;
+    else if (i === list.length - 1) continue; // today may not be over yet
+    else break;
+  }
+  return { current, longest };
+}
 
 async function collect() {
   const user = await gh(`/users/${LOGIN}`);
   const allRepos = await gh(`/users/${LOGIN}/repos?per_page=100&type=owner&sort=pushed`);
   const repos = allRepos.filter((r) => !r.fork);
 
-  let contrib = null;
+  let contrib = null, streak = null;
   if (TOKEN) {
-    const from = new Date(Date.now() - 365 * 864e5).toISOString();
+    const to = new Date();
+    const from = new Date(to.getTime() - 365 * 864e5);
     try {
-      const data = await graphql(CONTRIB_QUERY, { login: LOGIN, from });
-      contrib = data.user.contributionsCollection.contributionCalendar.totalContributions;
+      const data = await graphql(CONTRIB_QUERY, {
+        login: LOGIN, from: from.toISOString(), to: to.toISOString(),
+      });
+      const cal = data.user.contributionsCollection.contributionCalendar;
+      contrib = cal.totalContributions;
+      streak = streaks(cal.weeks.flatMap((w) => w.contributionDays));
     } catch (err) {
       console.warn('graphql failed:', err.message);
     }
@@ -78,7 +111,7 @@ async function collect() {
     const r = byName.get(name.toLowerCase());
     return {
       name: r ? r.name : name,
-      description: r ? r.description || '' : '',
+      description: PIN_DESC[name] || (r ? r.description || '' : ''),
       stars: r ? r.stargazers_count : 0,
       lang: r ? r.language || '' : '',
     };
@@ -106,6 +139,7 @@ async function collect() {
     followers: user.followers,
     stars: repos.reduce((sum, r) => sum + r.stargazers_count, 0),
     contrib,
+    streak,
     langs,
     pinned: pinned.slice(0, 4),
   };
@@ -127,8 +161,6 @@ const clean = (str, max) => {
     .trim()
     .slice(0, max);
 };
-
-const tw = (str, scale) => str.length * 6 * scale - scale;
 
 function card(w, h, pal) {
   const g = makeGrid(w, h);
@@ -161,10 +193,32 @@ function statsSvg(data, pal) {
     const y = 72 + i * 29;
     drawText(g, label, 22, y + 2, 1, 'd');
     const val = fmt(n);
-    drawText(g, val, W - 30 - tw(val, 3), y - 7, 3, 'c');
+    drawText(g, val, W - 30 - textW(val, 3), y - 7, 3, 'c');
     for (let x = 22; x < W - 22; x += 5) put(g, x, y + 20, 'f');
   });
   return svg(g, pal, W, H, 'GitHub stats card');
+}
+
+function streakSvg(data, pal) {
+  const W = 460, H = 200;
+  const g = card(W, H, pal);
+  drawText(g, 'STREAK BOARD', 20, 18, 2, 'e');
+  drawText(g, 'LAST 365 DAYS', 20, 44, 1, 'd');
+  const s = data.streak || { current: null, longest: null };
+  const cols = [
+    ['CURRENT', s.current],
+    ['LONGEST', s.longest],
+    ['TOTAL 1Y', data.contrib],
+  ];
+  cols.forEach(([label, n], i) => {
+    const cx = 82 + i * 148;
+    const val = fmt(n);
+    drawText(g, val, Math.round(cx - textW(val, 3) / 2), 78, 3, i === 0 ? 'b' : 'c');
+    drawText(g, label, Math.round(cx - textW(label, 1) / 2), 122, 1, 'd');
+  });
+  for (let x = 22; x < W - 22; x += 5) put(g, x, 148, 'f');
+  drawText(g, 'KEEP RIDING', Math.round(W / 2 - textW('KEEP RIDING', 1) / 2), 164, 1, 'e');
+  return svg(g, pal, W, H, 'GitHub streak card');
 }
 
 function langsSvg(langs, pal) {
@@ -187,7 +241,7 @@ function langsSvg(langs, pal) {
     const w = Math.max(6, Math.round((bw - 2) * (l.bytes / max)));
     for (let x = bx + 1; x < bx + 1 + w - 4; x += 6) rectF(g, x, y + 1, 5, 6, key);
     const pct = ((l.bytes / total) * 100).toFixed(1);
-    drawText(g, `${pct}%`, W - 22 - tw(`${pct}%`, 1), y + 1, 1, 'd');
+    drawText(g, `${pct}%`, W - 22 - textW(`${pct}%`, 1), y + 1, 1, 'd');
   });
   return svg(g, palWithColors, W, H, 'Top languages card');
 }
@@ -199,22 +253,30 @@ function pinSvg(repo, pal) {
   drawText(g, clean(repo.description, 44) || '- NO DESCRIPTION -', 18, 44, 1, 'd');
   drawText(g, `STARS ${fmt(repo.stars)}`, 18, 72, 1, 'e');
   const lang = clean(repo.lang, 12) || 'CODE';
-  drawText(g, lang, W - 18 - tw(lang, 1), 72, 1, 'd');
+  drawText(g, lang, W - 18 - textW(lang, 1), 72, 1, 'd');
   return svg(g, pal, W, H, `Project card: ${repo.name}`);
 }
 
-const data = await collect();
-console.log(
-  `repos=${data.repos} stars=${data.stars} followers=${data.followers} contrib=${data.contrib} langs=${data.langs.map((l) => l.name).join(',')}`,
-);
-
-mkdirSync(OUT, { recursive: true });
-for (const name of ['dark', 'light']) {
-  const pal = PAL[name];
-  writeFileSync(join(OUT, `stats-${name}.svg`), statsSvg(data, pal));
-  writeFileSync(join(OUT, `langs-${name}.svg`), langsSvg(data.langs, pal));
-  data.pinned.forEach((repo, i) => {
-    writeFileSync(join(OUT, `pin-${i + 1}-${name}.svg`), pinSvg(repo, pal));
-  });
-  console.log('generated stats', name, 'assets');
+function renderAll(data, outDir = OUT) {
+  mkdirSync(outDir, { recursive: true });
+  for (const name of ['dark', 'light']) {
+    const pal = PAL[name];
+    writeFileSync(join(outDir, `stats-${name}.svg`), statsSvg(data, pal));
+    writeFileSync(join(outDir, `streak-${name}.svg`), streakSvg(data, pal));
+    writeFileSync(join(outDir, `langs-${name}.svg`), langsSvg(data.langs, pal));
+    data.pinned.forEach((repo, i) => {
+      writeFileSync(join(outDir, `pin-${i + 1}-${name}.svg`), pinSvg(repo, pal));
+    });
+  }
 }
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const data = await collect();
+  console.log(
+    `repos=${data.repos} stars=${data.stars} followers=${data.followers} contrib=${data.contrib} streak=${data.streak ? `${data.streak.current}/${data.streak.longest}` : '?'} langs=${data.langs.map((l) => l.name).join(',')}`,
+  );
+  renderAll(data);
+  console.log('generated stats assets');
+}
+
+export { renderAll, streaks };

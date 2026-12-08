@@ -15,6 +15,11 @@ const THEMES = {
     C: '#ECECEA', M: '#E63946', F: '#FFC300',
     T: '#9AA0AE', U: '#FFC300',
     chipBg: '#14151B', chipText: '#F2F2EE',
+    scan: '#000000', scanOp: 0.34,
+    vig: '#000000', vigOp: 0.6,
+    glow: '#FFB300', glowStd: 5, glowOp: 1,
+    ghostA: '#00E5FF', ghostB: '#FF2E63', ghostOp: 0.55,
+    heading: '#FFC300', cursor: '#E63946',
   },
   light: {
     bgA: '#FBF8F1', bgB: '#F0EBDD', dot: '#B9B3A4', dotOp: 0.3,
@@ -25,6 +30,11 @@ const THEMES = {
     C: '#222226', M: '#C8102E', F: '#C8102E',
     T: '#7A8090', U: '#B26B00',
     chipBg: '#FFFFFF', chipText: '#1A1A1F',
+    scan: '#5A3A10', scanOp: 0.1,
+    vig: '#5A3A10', vigOp: 0.2,
+    glow: '#E4574F', glowStd: 2.5, glowOp: 0.45,
+    ghostA: '#00A6C0', ghostB: '#FF2E63', ghostOp: 0.28,
+    heading: '#C8102E', cursor: '#B26B00',
   },
 };
 
@@ -133,6 +143,7 @@ function drawText(g, str, x, y, scale, ch) {
     cx += 6 * scale;
   }
 }
+const textW = (str, scale) => str.length * 6 * scale - scale;
 function emitRects(g, pal, ox = 0, oy = 0) {
   const H = g.length, W = g[0].length;
   const used = Array.from({ length: H }, () => Array(W).fill(false));
@@ -156,16 +167,20 @@ function emitRects(g, pal, ox = 0, oy = 0) {
   return out;
 }
 
-/* ── pixel art: Ohma Zi-O style helmet (48x52) ── */
+/* ── pixel art: Ohma Zi-O style helmet (56x60) ── */
+const HELMET_W = 56, HELMET_H = 60;
+const DIAL = { x: 28, y: 17 };
+
 function buildHelmet() {
-  const g = makeGrid(48, 52);
+  const g = makeGrid(HELMET_W, HELMET_H);
+  const CX = 28;
 
   const shell = (ch, grow) => {
-    ellipseF(g, 24, 19, 16 + grow, 13.5 + grow, ch);
-    for (let y = 30; y <= 49; y++) {
-      const t = (y - 30) / 19;
-      const half = 14 - 7 * Math.pow(t, 1.15) + grow;
-      rectF(g, Math.round(24 - half), y, Math.round(half * 2), 1, ch);
+    ellipseF(g, CX, 22, 18 + grow, 15 + grow, ch);
+    for (let y = 34; y <= 55; y++) {
+      const t = (y - 34) / 21;
+      const half = 16 - 8 * Math.pow(t, 1.15) + grow;
+      rectF(g, Math.round(CX - half), y, Math.round(half * 2), 1, ch);
     }
   };
 
@@ -174,61 +189,99 @@ function buildHelmet() {
   shell('J', 0);
 
   // gear-tooth crown along the dome
-  for (let a = 202; a <= 338; a += 14) {
+  for (let a = 196; a <= 344; a += 12) {
     const rad = a * Math.PI / 180;
-    const tx = Math.round(24 + 16.5 * Math.cos(rad));
-    const ty = Math.round(19 + 14 * Math.sin(rad));
+    const tx = Math.round(CX + 19.5 * Math.cos(rad));
+    const ty = Math.round(22 + 16.5 * Math.sin(rad));
     rectF(g, tx - 1, ty - 3, 2, 4, 'Y');
   }
 
   // long clock-hand antennae
-  lineF(g, 13, 11, 2, 3, 'Y', 2);
-  lineF(g, 35, 11, 46, 3, 'Y', 2);
-  put(g, 2, 2, 'H'); put(g, 1, 3, 'H');
-  put(g, 45, 2, 'H'); put(g, 46, 3, 'H');
+  lineF(g, 15, 13, 3, 3, 'Y', 3);
+  lineF(g, 41, 13, 53, 3, 'Y', 3);
+  rectF(g, 1, 1, 4, 4, 'Y'); rectF(g, 2, 2, 2, 2, 'H');
+  rectF(g, 51, 1, 4, 4, 'Y'); rectF(g, 52, 2, 2, 2, 'H');
 
   // forehead clock dial
-  ellipseF(g, 24, 15, 9.5, 9.5, 'Y');
-  ellipseF(g, 24, 15, 8, 8, 'K');
+  ellipseF(g, DIAL.x, DIAL.y, 10.5, 10.5, 'Y');
+  ellipseF(g, DIAL.x, DIAL.y, 9, 9, 'K');
   for (let a = 0; a < 360; a += 30) {
     const rad = (a - 90) * Math.PI / 180;
-    put(g, Math.round(24 + 6.5 * Math.cos(rad)), Math.round(15 + 6.5 * Math.sin(rad)),
+    put(g, Math.round(DIAL.x + 7.5 * Math.cos(rad)), Math.round(DIAL.y + 7.5 * Math.sin(rad)),
       a % 90 === 0 ? 'H' : 'Y');
   }
-  lineF(g, 24, 15, 20, 10, 'H', 1);
-  lineF(g, 24, 15, 28, 11, 'H', 1);
-  put(g, 24, 15, 'H');
+  lineF(g, DIAL.x, DIAL.y, DIAL.x - 4, DIAL.y - 5, 'H', 1);
+  lineF(g, DIAL.x, DIAL.y, DIAL.x + 5, DIAL.y - 3, 'H', 1);
+  put(g, DIAL.x, DIAL.y, 'H');
 
   // central gold ridge
-  rectF(g, 23, 25, 2, 11, 'Z');
-  put(g, 23, 25, 'H'); put(g, 24, 25, 'H');
+  rectF(g, 27, 28, 2, 12, 'Z');
+  put(g, 27, 28, 'H'); put(g, 28, 28, 'H');
 
   // angular red compound eyes with dark rims
   const rows = [
-    [10, 20], [9, 20], [9, 20], [9, 20], [9, 19], [10, 19],
-    [10, 18], [11, 18], [12, 17], [13, 16], [14, 16], [15, 16],
+    [12, 22], [11, 22], [11, 22], [11, 22], [11, 21], [12, 21],
+    [12, 20], [13, 20], [14, 19], [15, 18], [16, 18], [17, 18],
   ];
   rows.forEach(([a, b], i) => {
-    rectF(g, a, 26 + i, b - a + 1, 1, 'D');
-    rectF(g, 47 - b, 26 + i, b - a + 1, 1, 'D');
+    rectF(g, a, 28 + i, b - a + 1, 1, 'D');
+    rectF(g, 55 - b, 28 + i, b - a + 1, 1, 'D');
     if (i > 0 && i < rows.length - 1 && b - a > 3) {
-      rectF(g, a + 1, 26 + i, b - a - 1, 1, i < 3 ? 'O' : 'R');
-      rectF(g, 47 - b + 1, 26 + i, b - a - 1, 1, i < 3 ? 'O' : 'R');
+      rectF(g, a + 1, 28 + i, b - a - 1, 1, i < 3 ? 'O' : 'R');
+      rectF(g, 55 - b + 1, 28 + i, b - a - 1, 1, i < 3 ? 'O' : 'R');
     }
   });
 
   // gold brow ridges above the eyes
-  rectF(g, 9, 25, 12, 1, 'Y');
-  rectF(g, 27, 25, 12, 1, 'Y');
+  rectF(g, 11, 27, 13, 1, 'Y');
+  rectF(g, 32, 27, 13, 1, 'Y');
 
   // cheek plates + gold mouth grille
-  rectF(g, 14, 37, 2, 8, 'Y');
-  rectF(g, 32, 37, 2, 8, 'Y');
-  rectF(g, 18, 39, 12, 6, 'Y');
-  for (const bx of [19, 22, 25, 28]) rectF(g, bx, 40, 1, 4, 'K');
+  rectF(g, 17, 41, 2, 9, 'Y');
+  rectF(g, 37, 41, 2, 9, 'Y');
+  rectF(g, 21, 43, 14, 7, 'Y');
+  for (const bx of [22, 25, 28, 31]) rectF(g, bx, 44, 1, 5, 'K');
 
   // neck
-  rectF(g, 20, 47, 8, 4, 'K');
+  rectF(g, 23, 52, 10, 5, 'K');
+  outlineGrid(g);
+  return g;
+}
+
+/* ── pixel art: rider bust for the avatar (128x128) ── */
+function buildBust() {
+  const g = makeGrid(128, 128);
+  const CX = 64;
+
+  stamp(g, buildHelmet(), CX - HELMET_W / 2, 8, 1);
+
+  // neck + collar
+  rectF(g, 52, 66, 24, 10, 'K');
+  rectF(g, 46, 72, 36, 6, 'G');
+  rectF(g, 46, 72, 36, 2, 'Y');
+
+  // armoured shoulders
+  for (let y = 76; y < 128; y++) {
+    const t = (y - 76) / 52;
+    const half = Math.round(20 + 30 * Math.pow(t, 0.6));
+    rectF(g, CX - half, y, half * 2, 1, 'J');
+    rectF(g, CX - half, y, 2, 1, 'Y');
+    rectF(g, CX + half - 2, y, 2, 1, 'Y');
+  }
+
+  // chest plate
+  rectF(g, 46, 88, 36, 26, 'G');
+  rectF(g, 46, 88, 36, 2, 'Y');
+  rectF(g, 62, 90, 4, 22, 'Z');
+
+  // belt + driver buckle
+  rectF(g, 36, 112, 56, 8, 'Y');
+  rectF(g, 54, 106, 20, 20, 'Y');
+  rectF(g, 56, 108, 16, 16, 'K');
+  ellipseF(g, 60, 116, 3, 3, 'R');
+  ellipseF(g, 68, 116, 3, 3, 'R');
+  put(g, 60, 116, 'H'); put(g, 68, 116, 'H');
+
   outlineGrid(g);
   return g;
 }
@@ -240,6 +293,32 @@ function buildCoin() {
   ellipseF(g, 5.5, 5.5, 4, 4, 'Y');
   ellipseF(g, 5.5, 5.5, 2.2, 2.2, 'E');
   put(g, 4, 3, 'W'); put(g, 4, 4, 'W');
+  return g;
+}
+
+/* ── pixel art: big clock dial for the banner right side ── */
+function buildClockDial() {
+  const S = 56, C = 28;
+  const g = makeGrid(S, S);
+  ellipseF(g, C, C, 27, 27, 'Y');
+  ellipseF(g, C, C, 25, 25, 'K');
+  ellipseF(g, C, C, 23, 23, 'J');
+  ellipseF(g, C, C, 21, 21, 'K');
+  for (let a = 0; a < 360; a += 30) {
+    const rad = (a - 90) * Math.PI / 180;
+    const r = 19;
+    const major = a % 90 === 0;
+    const x = Math.round(C + r * Math.cos(rad));
+    const y = Math.round(C + r * Math.sin(rad));
+    rectF(g, x - (major ? 1 : 0), y - (major ? 1 : 0), major ? 2 : 1, major ? 2 : 1, major ? 'H' : 'Y');
+  }
+  return g;
+}
+
+function buildClockHand(len, thick) {
+  const S = 56, C = 28;
+  const g = makeGrid(S, S);
+  rectF(g, C - Math.floor(thick / 2), C - len, thick, len, 'H');
   return g;
 }
 
@@ -257,58 +336,115 @@ function drawHpBar(g, x, y, w, h) {
   rectF(g, x + 2, y + 2, 4, h - 4, 'Y');
 }
 
+const CRT_DEFS = (th) => `<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="${th.bgA}"/><stop offset="1" stop-color="${th.bgB}"/>
+</linearGradient>
+<pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="2" height="2" fill="${th.dot}" opacity="${th.dotOp}"/></pattern>
+<pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="${th.scan}" opacity="${th.scanOp}"/></pattern>
+<radialGradient id="vig" cx="50%" cy="50%" r="72%">
+<stop offset="55%" stop-color="${th.vig}" stop-opacity="0"/><stop offset="100%" stop-color="${th.vig}" stop-opacity="${th.vigOp}"/>
+</radialGradient>
+<filter id="glow" x="-20%" y="-40%" width="140%" height="180%">
+<feGaussianBlur stdDeviation="${th.glowStd}" result="b"/>
+<feComponentTransfer in="b" result="b2"><feFuncA type="linear" slope="${th.glowOp}"/></feComponentTransfer>
+<feMerge><feMergeNode in="b2"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>`;
+
+const CRT_CSS = `@keyframes twinkle{0%,100%{opacity:.12}50%{opacity:.9}}
+@keyframes eyeGlow{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes tick{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes flick{0%,100%{opacity:1}42%{opacity:.94}44%{opacity:1}71%{opacity:.9}73%{opacity:1}}
+@keyframes sweep{0%{transform:translateY(-40px)}100%{transform:translateY(400px)}}
+.eye{animation:eyeGlow 2.6s ease-in-out infinite}
+.blink{animation:blink 1.1s steps(1) infinite}
+.tw{animation:twinkle 2.8s ease-in-out infinite}
+.tw2{animation:twinkle 3.6s ease-in-out infinite;animation-delay:1.2s}
+.crt{animation:flick 5s steps(1) infinite}
+.sweep{animation:sweep 7s linear infinite}`;
+
 function buildBanner(name) {
   const th = THEMES[name];
   const W = 1200, H = 360;
   const g = makeGrid(W, H);
 
-  stamp(g, buildHelmet(), 90, 46, 5);
+  const HX = 56, HY = 20, HS = 5;
+  stamp(g, buildHelmet(), HX, HY, HS);
 
-  // title with drop shadow
-  drawText(g, 'KAMEN RIC1ER', 432, 92, 4, 'K');
-  drawText(g, 'KAMEN RIC1ER', 430, 90, 4, 'Y');
-  rectF(g, 430, 122, 284, 3, 'Y');
+  const dialCx = HX + DIAL.x * HS + 2;
+  const dialCy = HY + DIAL.y * HS + 2;
 
-  drawText(g, 'JAVA / SPRING / VUE', 430, 150, 2, 'K');
-  drawText(g, 'JAVA / SPRING / VUE', 428, 148, 2, 'C');
-  drawText(g, '- RIDER OF THE JVM -', 430, 178, 2, 'K');
-  drawText(g, '- RIDER OF THE JVM -', 428, 176, 2, 's');
+  // title block
+  const TX = 384;
+  drawText(g, 'KAMEN RIC1ER', TX + 2, 72, 5, 'K');
+  drawText(g, 'KAMEN RIC1ER', TX, 70, 5, 'Y');
+  rectF(g, TX, 116, textW('KAMEN RIC1ER', 5), 3, 'Y');
+  drawText(g, 'JAVA / SPRING / VUE', TX + 2, 144, 2, 'K');
+  drawText(g, 'JAVA / SPRING / VUE', TX, 142, 2, 'C');
+  drawText(g, '- RIDER OF THE JVM -', TX + 2, 172, 2, 'K');
+  drawText(g, '- RIDER OF THE JVM -', TX, 170, 2, 's');
+  drawText(g, '> PRESS START', TX, 222, 2, 'F');
 
-  drawText(g, '> PRESS START', 430, 226, 2, 'F');
+  drawText(g, 'HP', 84, 326, 2, 'C');
+  drawHpBar(g, 120, 324, 220, 20);
   drawText(g, '1UP', 1046, 316, 2, 'Y');
-  drawText(g, 'HP', 92, 326, 2, 'C');
-  drawHpBar(g, 128, 324, 220, 20);
 
-  stamp(g, buildCoin(), 1008, 60, 4);
-  star(g, 352, 44, 'T');
-  star(g, 1062, 192, 'U');
-  star(g, 380, 302, 'T');
-  star(g, 1140, 92, 'U');
+  // right side: big clock dial
+  const CX = 1000, CY = 172, CS = 4;
+  const clockG = makeGrid(W, H);
+  stamp(clockG, buildClockDial(), CX - 28 * CS, CY - 28 * CS, CS);
+  const clockRects = emitRects(clockG, th);
+
+  const handG = makeGrid(W, H);
+  stamp(handG, buildClockHand(18, 2), CX - 28 * CS, CY - 28 * CS, CS);
+  const handRects = emitRects(handG, th);
+
+  const hourG = makeGrid(W, H);
+  stamp(hourG, buildClockHand(11, 3), CX - 28 * CS, CY - 28 * CS, CS);
+  const hourRects = emitRects(hourG, th);
+
+  stamp(g, buildCoin(), 1100, 26, 3);
+
+  star(g, 700, 40, 'T');
+  star(g, 862, 300, 'U');
+  star(g, 780, 250, 'T');
+  star(g, 1180, 92, 'U');
+  star(g, 340, 300, 'T');
 
   const rects = emitRects(g, th);
+
+  // title ghosts (chromatic aberration)
+  const titleG = makeGrid(W, H);
+  drawText(titleG, 'KAMEN RIC1ER', TX, 70, 5, 'Y');
+  const ghostA = emitRects(titleG, { Y: th.ghostA });
+  const ghostB = emitRects(titleG, { Y: th.ghostB });
+
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360" role="img" aria-label="Kamen Ric1er pixel banner, Ohma Zi-O style helmet">
-<defs>
-<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-<stop offset="0" stop-color="${th.bgA}"/><stop offset="1" stop-color="${th.bgB}"/>
-</linearGradient>
-<pattern id="dots" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="2" height="2" fill="${th.dot}" opacity="${th.dotOp}"/></pattern>
-</defs>
+${CRT_DEFS(th)}
 <style>
-@keyframes twinkle{0%,100%{opacity:.12}50%{opacity:.9}}
-@keyframes eyeGlow{0%,100%{opacity:1}50%{opacity:.55}}
-@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
-@keyframes tick{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-.eye{animation:eyeGlow 2.6s ease-in-out infinite}
-.blink{animation:blink 1.1s steps(1) infinite}
-.tw{animation:twinkle 2.8s ease-in-out infinite}
-.tw2{animation:twinkle 3.6s ease-in-out infinite;animation-delay:1.2s}
-.secondHand{transform-box:view-box;transform-origin:212.5px 123.5px;animation:tick 60s steps(60) linear infinite}
+${CRT_CSS}
+.secondHand{transform-box:view-box;transform-origin:${dialCx}px ${dialCy}px;animation:tick 60s steps(60) linear infinite}
+.minuteHand{transform-box:view-box;transform-origin:${CX}px ${CY}px;animation:tick 360s steps(60) linear infinite}
+.hourHand{transform-box:view-box;transform-origin:${CX}px ${CY}px;animation:tick 4320s steps(24) linear infinite}
 </style>
 <rect width="1200" height="360" fill="url(#bg)"/>
 <rect width="1200" height="360" fill="url(#dots)"/>
-${rects.join('')}
-<rect class="secondHand" x="211" y="103.5" width="3" height="20" fill="${th.H}"/>
-<rect x="210.5" y="122" width="5" height="4" fill="${th.E}"/>
+<g class="crt">
+<g>${clockRects.join('')}</g>
+<g class="hourHand">${hourRects.join('')}</g>
+<g class="minuteHand" filter="url(#glow)">${handRects.join('')}</g>
+<rect x="${CX - 6}" y="${CY - 6}" width="12" height="12" fill="${th.E}"/>
+<g opacity="${th.ghostOp}" transform="translate(-4,0)">${ghostA.join('')}</g>
+<g opacity="${th.ghostOp}" transform="translate(4,0)">${ghostB.join('')}</g>
+<g filter="url(#glow)">${rects.join('')}</g>
+<rect class="secondHand" x="${dialCx - 1.5}" y="${dialCy - 34}" width="3" height="34" fill="${th.H}"/>
+<rect x="${dialCx - 2.5}" y="${dialCy - 2.5}" width="5" height="5" fill="${th.E}"/>
+</g>
+<rect width="1200" height="360" fill="url(#scan)"/>
+<rect class="sweep" x="0" y="0" width="1200" height="40" fill="${th.glow}" opacity="0.07"/>
+<rect width="1200" height="360" fill="url(#vig)"/>
 </svg>`;
 }
 
@@ -384,6 +520,187 @@ function buildBadgeRow(entries, th, aria) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" role="img" aria-label="${aria}">${rects.join('')}</svg>`;
 }
 
+/* ── pixel section headings ── */
+const ICONS = {
+  helmet: [
+    '....YYYY....',
+    '..YYJJJJYY..',
+    '.YJJYYYYJJY.',
+    '.YJYKKKKYJY.',
+    '.YJRRRRRRJY.',
+    '.YJJJJJJJJY.',
+    '.YJYYYYYYJY.',
+    '..YJJYYJJY..',
+    '...YYYYYY...',
+  ],
+  star: [
+    '.....YY.....',
+    '....YYYY....',
+    '....YYYY....',
+    'YYYYYYYYYYYY',
+    '.YYYYYYYYYY.',
+    '..YYYYYYYY..',
+    '..YYYYYYYY..',
+    '.YYYY..YYYY.',
+    '.YY......YY.',
+  ],
+  trophy: [
+    'YYYYYYYYYYYY',
+    'YY.YYYY.YYYY',
+    'YY.YYYY.YYYY',
+    '.YYYYYYYYYY.',
+    '..YYYYYYYY..',
+    '...YYYYYY...',
+    '....YYYY....',
+    '....YYYY....',
+    '..YYYYYYYY..',
+  ],
+  snake: [
+    '..YYYYYYYY..',
+    '.YY......YY.',
+    '.YY.KK...YY.',
+    '..YYYYYYYY..',
+    '....YYYY....',
+    '....YYYY....',
+    '..YYYYYYYY..',
+    '.YY......YY.',
+    '.YY......YY.',
+    '..YYYYYYYY..',
+  ],
+  flag: [
+    'YY..........',
+    'YY.RRRRRR...',
+    'YY.RRRRRRR..',
+    'YY.RRRRRRRR.',
+    'YY.RRRRRRR..',
+    'YY.RRRRRR...',
+    'YY..........',
+    'YY..........',
+    'YY..........',
+    'YYYYYYYYYYYY',
+  ],
+  mail: [
+    'YYYYYYYYYYYY',
+    'Y.Y......Y.Y',
+    'Y..Y....Y..Y',
+    'Y...Y..Y...Y',
+    'Y....YY....Y',
+    'Y..........Y',
+    'YYYYYYYYYYYY',
+  ],
+};
+
+const HEADINGS = [
+  { slug: 'about', text: 'PLAYER 1 // ABOUT', icon: 'helmet' },
+  { slug: 'tech', text: 'POWER-UPS // TECH STACK', icon: 'star' },
+  { slug: 'stats', text: 'SCORE BOARD // GITHUB STATS', icon: 'trophy' },
+  { slug: 'snake', text: 'CONTRIBUTION MATRIX', icon: 'snake' },
+  { slug: 'projects', text: 'STAGE SELECT // PROJECTS', icon: 'flag' },
+  { slug: 'contact', text: 'CONTINUE? // CONTACT', icon: 'mail' },
+];
+
+function headingSvg(h, th) {
+  const scale = 3, iconW = 12 * scale, gap = 12;
+  const tw = textW(h.text, scale);
+  const W = iconW + gap + tw + 26;
+  const H = 36;
+  const g = makeGrid(W, H);
+  stamp(g, ICONS[h.icon].map((r) => r.split('')), 0, 0, scale);
+  drawText(g, h.text, iconW + gap, 7, scale, 'h');
+  const rects = emitRects(g, { Y: th.Y, J: th.J, K: th.K, R: th.R, h: th.heading });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${h.text}">
+<style>
+@keyframes cur{0%,49%{transform:scaleX(1)}50%,100%{transform:scaleX(0)}}
+.cur{transform-box:fill-box;transform-origin:left center;animation:cur .9s steps(1) infinite}
+</style>
+${rects.join('')}
+<rect class="cur" x="${iconW + gap + tw + 10}" y="7" width="12" height="21" fill="${th.cursor}"/>
+</svg>`;
+}
+
+/* ── self-hosted typing animation ── */
+const TYPING_LINES = ['> PRESS START...', 'HENSHIN! KAMEN RIC1ER', 'JAVA / SPRING / VUE', 'RIDER OF THE JVM'];
+
+function typingSvg(th) {
+  const scale = 3, W = 760, H = 44;
+  const T = 12.8;
+  const slot = T / TYPING_LINES.length;
+  const typeDur = 1.1;
+  const pct = (s) => ((s / T) * 100).toFixed(3);
+  // visibility (not opacity) keeps every step verifiable in headless renders and
+  // behaves the same when GitHub serves the file through camo.
+  let css = `@keyframes blink{0%,49%{transform:scaleX(1)}50%,100%{transform:scaleX(0)}}
+.blink{transform-box:fill-box;transform-origin:left center;animation:blink .7s steps(1) infinite}
+`;
+  let body = '';
+  TYPING_LINES.forEach((text, k) => {
+    const tw = textW(text, scale);
+    const x0 = Math.round((W - tw) / 2);
+    const step = typeDur / text.length;
+    const hide = k * slot + slot - 0.25;
+    let parts = '';
+    [...text].forEach((ch, i) => {
+      if (ch === ' ') return;
+      const g = makeGrid(W, H);
+      drawText(g, ch, x0 + i * 6 * scale, 11, scale, 't');
+      const rects = emitRects(g, { t: th.heading });
+      const a = k * slot + i * step;
+      css += `@keyframes c${k}_${i}{0%{visibility:hidden;animation-timing-function:step-end}${pct(a)}%{visibility:visible;animation-timing-function:step-end}${pct(hide)}%,100%{visibility:hidden}}
+.c${k}_${i}{animation:c${k}_${i} ${T}s linear infinite}
+`;
+      parts += `<g class="c${k}_${i}">${rects.join('')}</g>`;
+    });
+    const curX = x0 + tw + 8;
+    css += `@keyframes cur${k}{0%{visibility:hidden;animation-timing-function:step-end}${pct(k * slot + typeDur)}%{visibility:visible;animation-timing-function:step-end}${pct(hide)}%,100%{visibility:hidden}}
+.cur${k}{animation:cur${k} ${T}s linear infinite}
+`;
+    body += `${parts}<g class="cur${k}"><rect class="blink" x="${curX}" y="11" width="12" height="21" fill="${th.cursor}"/></g>`;
+  });
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Typing animation: ${TYPING_LINES.join(' / ')}">
+<style>
+${css}</style>
+${body}
+</svg>`;
+}
+
+/* ── square avatar (rendered to PNG for the GitHub profile picture) ── */
+function avatarSvg() {
+  const th = THEMES.dark;
+  const S = 128;
+  const g = makeGrid(S, S);
+  stamp(g, buildBust(), 0, 0, 1);
+  const rects = emitRects(g, th);
+  const dialCx = 64 - HELMET_W / 2 + DIAL.x + 0.5;
+  const dialCy = 8 + DIAL.y + 0.5;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128" shape-rendering="crispEdges" role="img" aria-label="Pixel Ohma Zi-O avatar">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="${th.bgA}"/><stop offset="1" stop-color="${th.bgB}"/>
+</linearGradient>
+<pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="${th.dot}" opacity="${th.dotOp}"/></pattern>
+<pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#000" opacity="0.3"/></pattern>
+<radialGradient id="vig" cx="50%" cy="45%" r="70%">
+<stop offset="55%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.6"/>
+</radialGradient>
+<filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+<feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>
+<style>
+@keyframes eyeGlow{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes tick{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.eye{animation:eyeGlow 2.6s ease-in-out infinite}
+.secondHand{transform-box:view-box;transform-origin:${dialCx}px ${dialCy}px;animation:tick 60s steps(60) linear infinite}
+</style>
+<rect width="128" height="128" fill="url(#bg)"/>
+<rect width="128" height="128" fill="url(#dots)"/>
+<g filter="url(#glow)">${rects.join('')}</g>
+<rect class="secondHand" x="${dialCx - 0.5}" y="${dialCy - 7}" width="1" height="7" fill="${th.H}"/>
+<rect width="128" height="128" fill="url(#scan)"/>
+<rect width="128" height="128" fill="url(#vig)"/>
+</svg>`;
+}
+
 function main() {
   for (const name of ['dark', 'light']) {
     const th = THEMES[name];
@@ -392,10 +709,16 @@ function main() {
     writeFileSync(join(OUT, `tech-${name}.svg`), buildBadgeRow(TECH, th, 'pixel tech stack badges'));
     writeFileSync(join(OUT, `badge-email-${name}.svg`), buildBadgeRow([{ label: 'EMAIL', color: '#E63946' }], th, 'email badge'));
     writeFileSync(join(OUT, `badge-github-${name}.svg`), buildBadgeRow([{ label: 'GITHUB', color: name === 'dark' ? '#C9CCD4' : '#4A4E58' }], th, 'github badge'));
+    writeFileSync(join(OUT, `typing-${name}.svg`), typingSvg(th));
+    for (const h of HEADINGS) {
+      writeFileSync(join(OUT, `heading-${h.slug}-${name}.svg`), headingSvg(h, th));
+    }
     console.log('generated', name, 'assets');
   }
+  writeFileSync(join(OUT, 'avatar.svg'), avatarSvg());
+  console.log('generated avatar');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
 
-export { THEMES, FONT, makeGrid, put, rectF, ellipseF, lineF, outlineGrid, emitRects, drawText };
+export { THEMES, FONT, makeGrid, put, rectF, ellipseF, lineF, outlineGrid, emitRects, drawText, textW };
