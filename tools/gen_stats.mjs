@@ -1,7 +1,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
-import { makeGrid, put, rectF, emitRects, drawText, textW, FONT } from './gen_pixel_assets.mjs';
+import { CARD_THEME, cardFrame, fit, icon, text } from './svgkit.mjs';
 
 const LOGIN = process.env.GH_LOGIN || 'KamenRic1er';
 const TOKEN = process.env.GITHUB_TOKEN || '';
@@ -13,17 +13,6 @@ const HDRS = {
   ...(TOKEN ? { Authorization: `Bearer ${TOKEN}` } : {}),
 };
 
-const PAL = {
-  dark: {
-    a: '#101218', b: '#E63946', c: '#F2F2EE', d: '#9AA0AE',
-    e: '#FFC300', f: '#23252F', g: '#161822', k: '#0A0A0E',
-  },
-  light: {
-    a: '#FFFDF8', b: '#C8102E', c: '#1A1A1F', d: '#6E737E',
-    e: '#B26B00', f: '#E7E1D3', g: '#F5F0E4', k: '#1A1A1F',
-  },
-};
-
 const LANG_COLORS = {
   Java: '#B07219', JavaScript: '#F1E05A', TypeScript: '#3178C6', Vue: '#41B883',
   HTML: '#E34C26', CSS: '#563D7C', Shell: '#89E051', Python: '#3572A5',
@@ -31,8 +20,8 @@ const LANG_COLORS = {
   Kotlin: '#A97BFF', SQL: '#E38C00', Dockerfile: '#384D54',
 };
 const PIN_REPOS = ['community', 'MyRPC', 'JDKSourceLearn', 'atguigu-note'];
-// The pixel font is ASCII-only, so Chinese repo descriptions cannot be drawn.
-// These English lines are used instead; edit them freely.
+// The pixel font is gone, but the repo descriptions are Chinese; these English
+// lines keep the cards readable. Edit them freely.
 const PIN_DESC = {
   community: 'Spring Boot forum with Redis and Kafka',
   MyRPC: 'RPC framework on Nacos - Socket and Netty',
@@ -114,6 +103,7 @@ async function collect() {
       description: PIN_DESC[name] || (r ? r.description || '' : ''),
       stars: r ? r.stargazers_count : 0,
       lang: r ? r.language || '' : '',
+      pushedAt: r && r.pushed_at ? r.pushed_at.slice(0, 10) : '',
     };
   });
 
@@ -152,121 +142,102 @@ const fmt = (n) => {
   return String(n);
 };
 
-const clean = (str, max) => {
-  const allowed = new Set(Object.keys(FONT));
-  return [...String(str).toUpperCase()]
-    .map((ch) => (allowed.has(ch) ? ch : ' '))
-    .join('')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, max);
-};
+const langColor = (name, i = 0) => LANG_COLORS[name] || FALLBACK_COLORS[i % FALLBACK_COLORS.length];
 
-function card(w, h, pal) {
-  const g = makeGrid(w, h);
-  rectF(g, 0, 0, w, h, 'k');
-  rectF(g, 2, 2, w - 4, h - 4, 'e');
-  rectF(g, 4, 4, w - 8, h - 8, 'a');
-  rectF(g, 4, 4, w - 8, 28, 'k');
-  for (const [x, y] of [[2, 2], [w - 3, 2], [2, h - 3], [w - 3, h - 3]]) put(g, x, y, '.');
-  return g;
-}
-
-function title(g, w, text, right) {
-  drawText(g, text, 16, 13, 2, 'e');
-  if (right) drawText(g, right, w - 16 - textW(right, 1), 17, 1, 'd');
-}
-
-function svg(g, pal, w, h, aria) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img" aria-label="${aria}">${emitRects(g, pal).join('')}</svg>`;
-}
-
-function statsSvg(data, pal) {
-  const W = 460, H = 200;
-  const g = card(W, H, pal);
-  title(g, W, 'SCORE BOARD', 'GITHUB');
-  const rows = [
-    ['REPOS', data.repos],
-    ['STARS', data.stars],
-    ['FOLLOWERS', data.followers],
-    ['CONTRIB 1Y', data.contrib],
-  ];
-  rows.forEach(([label, n], i) => {
-    const y = 46 + i * 36;
-    drawText(g, label, 20, y + 8, 1, 'd');
-    const val = fmt(n);
-    drawText(g, val, W - 24 - textW(val, 3), y, 3, 'c');
-    if (i < rows.length - 1) for (let x = 20; x < W - 20; x += 6) put(g, x, y + 29, 'f');
+function statsSvg(data, th) {
+  const W = 420, H = 212;
+  const head = cardFrame({
+    w: W, h: H, th, iconName: 'pulse', title: 'GITHUB STATS', sub: LOGIN.toUpperCase(),
+    aria: `GitHub stats: ${data.repos} repos, ${data.stars} stars, ${data.followers} followers`,
   });
-  return svg(g, pal, W, H, 'GitHub stats card');
-}
-
-function streakSvg(data, pal) {
-  const W = 460, H = 200;
-  const g = card(W, H, pal);
-  title(g, W, 'STREAK BOARD', 'LAST 365 DAYS');
-  const s = data.streak || { current: null, longest: null };
-  const cols = [
-    ['CURRENT', s.current],
-    ['LONGEST', s.longest],
-    ['TOTAL 1Y', data.contrib],
+  const tiles = [
+    ['REPOS', data.repos, 'repo'],
+    ['STARS', data.stars, 'star'],
+    ['FOLLOWERS', data.followers, 'users'],
+    ['CONTRIBUTIONS', data.contrib, 'pulse'],
   ];
-  cols.forEach(([label, n], i) => {
-    const cx = 82 + i * 148;
-    const val = fmt(n);
-    drawText(g, val, Math.round(cx - textW(val, 3) / 2), 62, 3, i === 0 ? 'b' : 'c');
-    drawText(g, label, Math.round(cx - textW(label, 1) / 2), 104, 1, 'd');
+  const tw = 184, thh = 62, gap = 12;
+  let body = '';
+  tiles.forEach(([label, n, ic], i) => {
+    const x = 20 + (i % 2) * (tw + gap);
+    const y = 52 + Math.floor(i / 2) * (thh + gap);
+    body += `<rect x="${x}" y="${y}" width="${tw}" height="${thh}" rx="10" fill="${th.tile}"/>`;
+    body += text(label, { x: x + 14, y: y + 23, size: 10.5, weight: 700, fill: th.muted, ls: 1.1 });
+    body += text(fmt(n), { x: x + 14, y: y + 49, size: 24, weight: 700, fill: th.text });
+    body += icon(ic, x + tw - 32, y + 21, 18, th.accentA);
   });
-  for (let x = 20; x < W - 20; x += 6) put(g, x, 134, 'f');
-  drawText(g, 'KEEP RIDING', Math.round(W / 2 - textW('KEEP RIDING', 2) / 2), 152, 2, 'e');
-  return svg(g, pal, W, H, 'GitHub streak card');
+  return `${head}${body}</svg>`;
 }
 
-function langsSvg(langs, pal) {
-  const W = 460, H = 200;
-  const g = card(W, H, pal);
-  title(g, W, 'TOP LANGS', 'BY BYTES');
-
+function langsSvg(langs, th) {
+  const W = 420, H = 212;
+  const head = cardFrame({
+    w: W, h: H, th, iconName: 'code', title: 'TOP LANGUAGES', sub: 'BY BYTES',
+    aria: `Top languages: ${langs.map((l) => l.name).join(', ')}`,
+  });
   const total = langs.reduce((s, l) => s + l.bytes, 0) || 1;
   const max = langs[0] ? langs[0].bytes : 1;
-  const palWithColors = { ...pal };
+  const BX = 146, BW = 208;
+  let body = '';
   langs.forEach((l, i) => {
-    const key = String(i + 1);
-    palWithColors[key] = LANG_COLORS[l.name] || FALLBACK_COLORS[i % FALLBACK_COLORS.length];
-    const y = 46 + i * 24;
-    const label = clean(l.name, 10);
-    drawText(g, label, 20, y + 3, 1, 'c');
-    const bx = 100, bw = 256;
-    rectF(g, bx, y, bw, 12, 'f');
-    const w = Math.max(6, Math.round((bw - 2) * (l.bytes / max)));
-    for (let x = bx + 1; x < bx + 1 + w - 4; x += 6) rectF(g, x, y + 2, 5, 8, key);
-    const pct = ((l.bytes / total) * 100).toFixed(1);
-    drawText(g, `${pct}%`, W - 20 - textW(`${pct}%`, 1), y + 3, 1, 'd');
+    const y = 54 + i * 25;
+    const color = langColor(l.name, i);
+    body += `<circle cx="28" cy="${y + 8}" r="5" fill="${color}"/>`;
+    body += text(fit(l.name, 96, 13, 600), { x: 42, y: y + 12.5, size: 13, weight: 600, fill: th.text });
+    body += `<rect x="${BX}" y="${y + 3}" width="${BW}" height="10" rx="5" fill="${th.track}"/>`;
+    body += `<rect x="${BX}" y="${y + 3}" width="${Math.max(10, Math.round(BW * (l.bytes / max)))}" height="10" rx="5" fill="${color}"/>`;
+    body += text(`${((l.bytes / total) * 100).toFixed(1)}%`, { x: W - 20, y: y + 12.5, size: 12, weight: 600, fill: th.muted, anchor: 'end' });
   });
-  return svg(g, palWithColors, W, H, 'Top languages card');
+  return `${head}${body}</svg>`;
 }
 
-function pinSvg(repo, pal) {
-  const W = 400, H = 108;
-  const g = card(W, H, pal);
-  drawText(g, clean(repo.name, 16), 16, 13, 2, 'e');
-  const lang = clean(repo.lang, 12) || 'CODE';
-  drawText(g, lang, W - 16 - textW(lang, 1), 17, 1, 'd');
-  drawText(g, clean(repo.description, 44) || '- NO DESCRIPTION -', 18, 48, 1, 'd');
-  drawText(g, `STARS ${fmt(repo.stars)}`, 18, 74, 1, 'e');
-  for (let x = 18; x < W - 18; x += 6) put(g, x, 88, 'f');
-  return svg(g, pal, W, H, `Project card: ${repo.name}`);
+function streakSvg(data, th) {
+  const W = 850, H = 176;
+  const head = cardFrame({
+    w: W, h: H, th, iconName: 'clock', title: 'CONTRIBUTION STREAK', sub: 'LAST 365 DAYS',
+    aria: 'Contribution streak: current, longest and total over the last year',
+  });
+  const s = data.streak || { current: null, longest: null };
+  const cols = [['CURRENT', s.current], ['LONGEST', s.longest], ['TOTAL 1Y', data.contrib]];
+  let body = '';
+  cols.forEach(([label, n], i) => {
+    const cx = 142 + i * 283;
+    body += text(fmt(n), { x: cx, y: 104, size: 34, weight: 700, fill: i === 0 ? th.accentA : th.text, anchor: 'middle' });
+    body += text(label, { x: cx, y: 128, size: 11, weight: 700, fill: th.muted, anchor: 'middle', ls: 1.2 });
+    if (i) body += `<line x1="${cx - 142}" y1="62" x2="${cx - 142}" y2="132" stroke="${th.border}" stroke-width="1"/>`;
+  });
+  const ratio = s.current != null && s.longest ? Math.min(1, s.current / s.longest) : 0;
+  body += `<rect x="40" y="148" width="770" height="6" rx="3" fill="${th.track}"/>`;
+  if (ratio > 0) body += `<rect x="40" y="148" width="${Math.max(8, Math.round(770 * ratio))}" height="6" rx="3" fill="url(#acc)"/>`;
+  return `${head}${body}</svg>`;
+}
+
+function pinSvg(repo, th) {
+  const W = 420, H = 128;
+  const head = cardFrame({
+    w: W, h: H, th, iconName: 'repo', title: repo.name,
+    sub: (repo.lang || 'CODE').toUpperCase(), subDot: repo.lang ? langColor(repo.lang) : th.muted,
+    aria: `Project card: ${repo.name}`,
+  });
+  let body = text(fit(repo.description || '- no description -', W - 40, 12.5), { x: 20, y: 62, size: 12.5, fill: th.muted });
+  body += `<line x1="20" y1="80" x2="${W - 20}" y2="80" stroke="${th.border}" stroke-width="1"/>`;
+  body += icon('star', 20, 92, 15, th.accentB);
+  body += text(fmt(repo.stars), { x: 41, y: 105, size: 12, weight: 700, fill: th.text });
+  if (repo.pushedAt) {
+    body += text(`UPDATED ${repo.pushedAt}`, { x: W - 20, y: 105, size: 11, weight: 600, fill: th.muted, anchor: 'end', ls: 0.8 });
+  }
+  return `${head}${body}</svg>`;
 }
 
 function renderAll(data, outDir = OUT) {
   mkdirSync(outDir, { recursive: true });
   for (const name of ['dark', 'light']) {
-    const pal = PAL[name];
-    writeFileSync(join(outDir, `stats-${name}.svg`), statsSvg(data, pal));
-    writeFileSync(join(outDir, `streak-${name}.svg`), streakSvg(data, pal));
-    writeFileSync(join(outDir, `langs-${name}.svg`), langsSvg(data.langs, pal));
+    const th = CARD_THEME[name];
+    writeFileSync(join(outDir, `stats-${name}.svg`), statsSvg(data, th));
+    writeFileSync(join(outDir, `langs-${name}.svg`), langsSvg(data.langs, th));
+    writeFileSync(join(outDir, `streak-${name}.svg`), streakSvg(data, th));
     data.pinned.forEach((repo, i) => {
-      writeFileSync(join(outDir, `pin-${i + 1}-${name}.svg`), pinSvg(repo, pal));
+      writeFileSync(join(outDir, `pin-${i + 1}-${name}.svg`), pinSvg(repo, th));
     });
   }
 }

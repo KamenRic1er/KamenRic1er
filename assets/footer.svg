@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="110" viewBox="0 0 1200 110" role="img" aria-label="">
+<defs>
+<linearGradient id="band" x1="0" y1="0" x2="0" y2="1">
+<stop offset="0" stop-color="#FF9E1B"/><stop offset="0.55" stop-color="#D62828"/><stop offset="1" stop-color="#8E0E24"/>
+</linearGradient>
+<filter id="soft" x="-10%" y="-40%" width="120%" height="180%">
+<feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#3A0510" flood-opacity="0.45"/>
+</filter>
+</defs>
+<style>
+@keyframes drift0{from{transform:translateX(0)}to{transform:translateX(-400px)}}
+@keyframes drift1{from{transform:translateX(0)}to{transform:translateX(-480px)}}
+@keyframes drift2{from{transform:translateX(0)}to{transform:translateX(-320px)}}
+.d0{animation:drift0 24s linear infinite}
+.d1{animation:drift1 17s linear infinite}
+.d2{animation:drift2 13s linear infinite}
+@keyframes twinkle{0%,100%{opacity:.15}50%{opacity:.85}}
+circle{animation-name:twinkle;animation-iteration-count:infinite;animation-timing-function:ease-in-out}
+</style>
+<path class="d0" d="M0 34 q 100 -14 200 0 t 200 0 q 100 -14 200 0 t 200 0 q 100 -14 200 0 t 200 0 q 100 -14 200 0 t 200 0 L1600 110 L0 110 Z" fill="url(#band)"/>
+<path class="d1" d="M0 52 q 120 -10 240 0 t 240 0 q 120 -10 240 0 t 240 0 q 120 -10 240 0 t 240 0 q 120 -10 240 0 t 240 0 L1920 110 L0 110 Z" fill="#FFFFFF" opacity="0.1"/>
+<path class="d2" d="M0 20 q 80 -10 160 0 t 160 0 q 80 -10 160 0 t 160 0 q 80 -10 160 0 t 160 0 q 80 -10 160 0 t 160 0 q 80 -10 160 0 t 160 0 L1600 110 L0 110 Z" fill="#FFFFFF" opacity="0.12"/>
+
+</svg>

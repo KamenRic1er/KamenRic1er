@@ -1,9 +1,13 @@
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-const GEN_DIR = process.env.GEN_DIR || join(process.cwd(), 'assets', 'generated');
-const A = (f) => readFileSync(join(process.cwd(), 'assets', f), 'utf8').trim();
-const G = (f) => readFileSync(join(GEN_DIR, f), 'utf8').trim();
+// Builds a local page that mirrors the README layout so the art can be
+// checked in a browser before it is pushed.
+//   node tools/build_preview.mjs <out.html>
+//   ASSET_ROOT / GEN_DIR override where the assets are read from.
+const root = resolve(process.env.ASSET_ROOT || process.cwd());
+const genDir = process.env.GEN_DIR || join(root, 'assets', 'generated');
 const outFile = process.argv[2];
 if (!outFile) {
   console.error('usage: node tools/build_preview.mjs <out.html>');
@@ -11,48 +15,45 @@ if (!outFile) {
 }
 mkdirSync(dirname(outFile), { recursive: true });
 
-const HEADINGS = ['about', 'tech', 'stats', 'snake', 'projects', 'contact'];
-
+const A = (f) => pathToFileURL(join(root, 'assets', f)).href;
+const G = (f) => pathToFileURL(join(genDir, f)).href;
 const pair = (name, cls = '') => `
-  <div class="only-dark ${cls}">{{${name}_DARK}}</div>
-  <div class="only-light ${cls}">{{${name}_LIGHT}}</div>`;
+  <img class="only-dark ${cls}" src="${name('dark')}" alt="" />
+  <img class="only-light ${cls}" src="${name('light')}" alt="" />`;
 
-const template = `<!DOCTYPE html>
+const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pixel Kamen Rider Profile — Preview</title>
+<title>Profile preview</title>
 <style>
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
-  body.dark { background: #0A0B0F; }
-  body.light { background: #FBF8F1; }
-  #toolbar { position: sticky; top: 0; z-index: 10; display: flex; gap: 10px; justify-content: center; padding: 10px; background: #0A0B0F; border-bottom: 2px solid #E63946; }
-  #toolbar button { padding: 9px 18px; border: 2px solid #E63946; background: transparent; color: #E63946; font-family: Consolas, monospace; font-size: 12px; cursor: pointer; letter-spacing: 1px; }
-  #toolbar button.active { background: #E63946; color: #0A0B0F; }
-  #stage { max-width: 980px; margin: 0 auto; padding: 24px 16px 64px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  body.dark { background: #0d1117; color: #e6edf3; }
+  body.light { background: #ffffff; color: #1f2328; }
+  #toolbar { position: sticky; top: 0; z-index: 10; display: flex; gap: 10px; justify-content: center; padding: 10px; background: #010409; }
+  #toolbar button { padding: 8px 18px; border: 1px solid #30363d; background: transparent; color: #e6edf3; font-size: 12px; cursor: pointer; border-radius: 6px; }
+  #toolbar button.active { background: #e63946; border-color: #e63946; }
+  #stage { max-width: 890px; margin: 0 auto; padding: 0 0 48px; }
   .only-light { display: none !important; }
-  body.light .only-light { display: block !important; }
+  body.light .only-light { display: inline-block !important; }
   body.light .only-dark { display: none !important; }
-  .fill { width: 100%; }
-  .fill svg { width: 100%; height: auto; display: block; }
-  .mid { width: 100%; max-width: 720px; }
-  .mid svg { width: 100%; height: auto; display: block; }
-  .badges svg { max-width: 100%; height: auto; display: block; }
-  .badge-links { display: flex; gap: 14px; flex-wrap: wrap; justify-content: center; align-items: center; }
-  .badge-links svg { height: 34px; width: auto; display: block; }
-  p { max-width: 640px; text-align: center; line-height: 1.8; margin: 0; font-size: 15px; }
-  body.dark p { color: #DCDDE4; }
-  body.light p { color: #2A2A30; }
-  .cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
-  .cards svg { max-width: 100%; height: auto; display: block; }
-  .snake-ph { width: 100%; max-width: 760px; height: 190px; display: flex; align-items: center; justify-content: center; font-family: Consolas, monospace; font-size: 13px; }
-  body.dark .snake-ph { border: 2px solid #E63946; color: #FFC300; }
-  body.light .snake-ph { border: 2px solid #C8102E; color: #C8102E; }
-  sub { font-family: Consolas, monospace; font-size: 12px; }
-  body.dark sub { color: #9AA0AE; }
-  body.light sub { color: #6E737E; }
+  .full { width: 100%; display: block; }
+  .center { text-align: center; }
+  .portrait { width: 200px; height: 200px; display: block; margin: 28px auto 20px; }
+  .typing { display: block; margin: 0 auto 18px; }
+  .badges { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .badges img { height: 34px; }
+  h2 { font-size: 24px; font-weight: 600; margin: 34px 0 16px; padding-bottom: 8px; border-bottom: 1px solid #30363d; }
+  body.light h2 { border-bottom-color: #d0d7de; }
+  ul { margin: 0 0 16px; padding-left: 26px; line-height: 1.75; font-size: 15px; }
+  .tech { display: block; margin: 0 auto; }
+  .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .row img { width: 420px; max-width: 100%; }
+  .streak { display: block; margin: 0 auto 10px; width: 850px; max-width: 100%; }
+  .snake-ph { height: 160px; display: flex; align-items: center; justify-content: center; font-size: 13px; border: 1px dashed #30363d; border-radius: 12px; color: #8b949e; }
+  sub { display: block; text-align: center; margin-top: 18px; font-size: 12px; color: #8b949e; }
 </style>
 </head>
 <body class="dark">
@@ -62,45 +63,54 @@ const template = `<!DOCTYPE html>
 </div>
 <div id="stage">
 
-  ${pair('BANNER', 'fill')}
-  ${pair('TYPING', 'mid')}
-  ${pair('DIVIDER', 'mid')}
-
-  ${pair('HEADING_about')}
-  <p>Backend developer with the belt always on. I build services with <b>Java &amp; Spring</b>, craft interfaces with <b>Vue</b>, and read JDK source code for fun. RPC frameworks, forums, weird side quests &mdash; if it compiles, it rides.</p>
-
-  ${pair('QUEST', 'mid')}
-
-  ${pair('HEADING_tech')}
-  ${pair('TECH', 'badges')}
-
-  ${pair('HEADING_stats')}
-  <div class="cards">
-    ${pair('STATS')}
-    ${pair('LANGS')}
+  <img class="full" src="${A('header.svg')}" alt="" />
+  <img class="portrait" src="${A('portrait.svg')}" alt="" />
+  ${pair((m) => A(`typing-${m}.svg`), 'typing')}
+  <div class="badges">
+    <img src="${A('badge-email.svg')}" alt="" />
+    <img src="${A('badge-github.svg')}" alt="" />
   </div>
-  <div class="cards">${pair('STREAK')}</div>
 
-  ${pair('HEADING_snake')}
+  <h2>👋 About me</h2>
+  <ul>
+    <li>🔭 Backend developer - I build services with <b>Java &amp; Spring</b> and interfaces with <b>Vue</b></li>
+    <li>🛠️ Writing an RPC framework on Nacos (Socket / Netty) and a Spring Boot forum on Redis + Kafka</li>
+    <li>📖 Reading the JDK source code for fun</li>
+    <li>🧠 Taking notes on LangChain / LangGraph</li>
+    <li>💬 Ask me about backend architecture, RPC and the JVM</li>
+  </ul>
+
+  <h2>🧰 Tech stack</h2>
+  <img class="tech" src="${A('tech-icons.svg')}" alt="" />
+
+  <h2>📊 GitHub stats</h2>
+  <div class="row">
+    ${pair((m) => G(`stats-${m}.svg`))}
+    ${pair((m) => G(`langs-${m}.svg`))}
+  </div>
+  ${pair((m) => G(`streak-${m}.svg`), 'streak')}
+
+  <h2>🐍 Contribution snake</h2>
   <div class="snake-ph">snake svg is produced by the GitHub Action on the output branch</div>
 
-  ${pair('HEADING_projects')}
-  <div class="cards">
-    <a href="#">${pair('PIN1')}</a>
-    <a href="#">${pair('PIN2')}</a>
-    <a href="#">${pair('PIN3')}</a>
-    <a href="#">${pair('PIN4')}</a>
+  <h2>🚀 Featured projects</h2>
+  <div class="row">
+    ${pair((m) => G(`pin-1-${m}.svg`))}
+    ${pair((m) => G(`pin-2-${m}.svg`))}
+  </div>
+  <div class="row">
+    ${pair((m) => G(`pin-3-${m}.svg`))}
+    ${pair((m) => G(`pin-4-${m}.svg`))}
   </div>
 
-  ${pair('HEADING_contact')}
-  <div class="badge-links">
-    ${pair('BADGE_EMAIL')}
-    ${pair('BADGE_GITHUB')}
+  <h2>📫 Contact</h2>
+  <div class="badges">
+    <img src="${A('badge-email.svg')}" alt="" />
+    <img src="${A('badge-github.svg')}" alt="" />
   </div>
 
-  ${pair('DIVIDER2', 'mid')}
-  <sub>&copy; 2026 KAMEN RIC1ER &middot; INSERT COIN TO CONTINUE</sub>
-
+  <img class="full" src="${A('footer.svg')}" alt="" style="margin-top:34px" />
+  <sub>&copy; 2026 Kamen Ric1er</sub>
 </div>
 <script>
   function setMode(m) {
@@ -114,24 +124,5 @@ const template = `<!DOCTYPE html>
 </html>
 `;
 
-let html = template;
-const swap = (token, value) => { html = html.replaceAll(`{{${token}}}`, value); };
-
-for (const name of ['dark', 'light']) {
-  swap(`BANNER_${name.toUpperCase()}`, A(`banner-${name}.svg`));
-  swap(`TYPING_${name.toUpperCase()}`, A(`typing-${name}.svg`));
-  swap(`DIVIDER_${name.toUpperCase()}`, A(`divider-${name}.svg`));
-  swap(`DIVIDER2_${name.toUpperCase()}`, A(`divider-${name}.svg`));
-  swap(`TECH_${name.toUpperCase()}`, A(`tech-${name}.svg`));
-  swap(`QUEST_${name.toUpperCase()}`, A(`quest-${name}.svg`));
-  swap(`BADGE_EMAIL_${name.toUpperCase()}`, A(`badge-email-${name}.svg`));
-  swap(`BADGE_GITHUB_${name.toUpperCase()}`, A(`badge-github-${name}.svg`));
-  swap(`STATS_${name.toUpperCase()}`, G(`stats-${name}.svg`));
-  swap(`LANGS_${name.toUpperCase()}`, G(`langs-${name}.svg`));
-  swap(`STREAK_${name.toUpperCase()}`, G(`streak-${name}.svg`));
-  for (let i = 1; i <= 4; i++) swap(`PIN${i}_${name.toUpperCase()}`, G(`pin-${i}-${name}.svg`));
-  for (const h of HEADINGS) swap(`HEADING_${h}_${name.toUpperCase()}`, A(`heading-${h}-${name}.svg`));
-}
-
 writeFileSync(outFile, html);
-console.log('preview written to', outFile, '(' + Math.round(html.length / 1024) + ' KB)');
+console.log('preview written to', outFile);

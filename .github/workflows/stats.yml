@@ -11,6 +11,7 @@ on:
     paths:
       - tools/gen_stats.mjs
       - tools/gen_pixel_assets.mjs
+      - tools/svgkit.mjs
       - .github/workflows/stats.yml
 
 jobs:
